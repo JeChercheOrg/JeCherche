@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createResponse } from "@/app/actions/responses";
+import { track } from "@vercel/analytics";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/toast";
@@ -33,17 +34,11 @@ export function ResponseForm({
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [priceWarning, setPriceWarning] = useState<string | null>(null);
-  const warningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+    if (!listingPrice || !rawPrice) return;
 
-    if (!listingPrice || !rawPrice) {
-      setPriceWarning(null);
-      return;
-    }
-
-    warningTimerRef.current = setTimeout(() => {
+    const timer = setTimeout(() => {
       const numericValue = parseFloat(rawPrice);
       if (isNaN(numericValue) || numericValue <= 0) {
         setPriceWarning(null);
@@ -59,9 +54,7 @@ export function ResponseForm({
       }
     }, 800);
 
-    return () => {
-      if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
-    };
+    return () => clearTimeout(timer);
   }, [rawPrice, listingPrice, t]);
 
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -108,6 +101,7 @@ export function ResponseForm({
     if (cleaned && !isNaN(numericValue) && numericValue > 99999) return;
 
     setRawPrice(cleaned);
+    if (!cleaned) setPriceWarning(null);
 
     if (cleaned === "" || cleaned.endsWith(".") || cleaned === "0.") {
       setPrice(input);
@@ -152,6 +146,7 @@ export function ResponseForm({
       return;
     }
 
+    track("offer_sent");
     setSuccess(true);
     setLoading(false);
     showToast(t("successMessage"));
@@ -203,7 +198,7 @@ export function ResponseForm({
           {fieldErrors.price && (
             <p className="text-xs text-error">{fieldErrors.price}</p>
           )}
-          {!fieldErrors.price && priceWarning && (
+          {!fieldErrors.price && Boolean(listingPrice) && priceWarning && (
             <p className="text-xs text-secondary font-medium">{priceWarning}</p>
           )}
         </div>

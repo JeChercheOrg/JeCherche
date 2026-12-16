@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Shield, Pencil, MapPin, CheckCircle, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AdminListingCard } from "./admin-listing-card";
+import { moderationEnabled } from "@/lib/moderation-server";
 
 function getCategoryName(
   category: { name: string; name_fr: string | null; name_es: string | null; name_de: string | null },
@@ -74,6 +75,12 @@ export default async function AdminPage({
           {t("pageTitle")}
         </h1>
       </div>
+
+      {moderationEnabled() && (
+        <Link href={`/${locale}/admin/signalements`} className="mb-6 inline-block underline">
+          Signalements
+        </Link>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <form className="relative flex-1" action={`/${locale}/admin`}>

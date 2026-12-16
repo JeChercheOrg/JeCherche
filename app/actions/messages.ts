@@ -1,10 +1,12 @@
 "use server";
 
 import { createClient } from "@/utils/supabase/server";
-import { revalidatePath } from "next/cache";
+import { hasLocale } from "next-intl";
 import { sendNotificationEmail } from "@/lib/email";
 import { newMessageEmail } from "@/lib/email-templates";
 import { SITE_URL } from "@/lib/constants";
+import { routing } from "@/i18n/routing";
+import { isMessageCursor, isMessageLimit, isUuid } from "@/lib/action-validation";
 
 const MESSAGE_PAGE_SIZE = 30;
 
@@ -12,6 +14,9 @@ export async function getOrCreateConversation(
   locale: string,
   responseId: string
 ): Promise<{ conversationId?: string; error?: string }> {
+  if (!hasLocale(routing.locales, locale) || !isUuid(responseId)) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -20,16 +25,6 @@ export async function getOrCreateConversation(
 
   if (!user) {
     return { error: "errorAuth" };
-  }
-
-  const { data: existing } = await supabase
-    .from("conversations")
-    .select("id")
-    .eq("response_id", responseId)
-    .single();
-
-  if (existing) {
-    return { conversationId: existing.id };
   }
 
   const { data: response } = await supabase
@@ -50,6 +45,19 @@ export async function getOrCreateConversation(
     return { error: "errorGeneric" };
   }
 
+  const findConversation = () => supabase
+    .from("conversations")
+    .select("id")
+    .eq("response_id", responseId)
+    .eq("listing_id", response.listing_id)
+    .eq("buyer_id", buyerId)
+    .eq("seller_id", sellerId)
+    .maybeSingle();
+
+  const { data: existing, error: lookupError } = await findConversation();
+  if (lookupError) return { error: "errorGeneric" };
+  if (existing) return { conversationId: existing.id };
+
   const { data: conversation, error: insertError } = await supabase
     .from("conversations")
     .insert({
@@ -63,11 +71,7 @@ export async function getOrCreateConversation(
 
   if (insertError) {
     if (insertError.code === "23505") {
-      const { data: retry } = await supabase
-        .from("conversations")
-        .select("id")
-        .eq("response_id", responseId)
-        .single();
+      const { data: retry } = await findConversation();
       if (retry) return { conversationId: retry.id };
     }
     return { error: "errorGeneric" };
@@ -80,6 +84,9 @@ export async function sendMessage(
   conversationId: string,
   content: string
 ): Promise<{ error?: string; message?: { id: string; sender_id: string; content: string; created_at: string } }> {
+  if (!isUuid(conversationId) || typeof content !== "string") {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -98,6 +105,16 @@ export async function sendMessage(
     return { error: "errorTooLong" };
   }
 
+  const { data: conv } = await supabase
+    .from("conversations")
+    .select("buyer_id, seller_id, listing_id, listings(title)")
+    .eq("id", conversationId)
+    .single();
+
+  if (!conv || (conv.buyer_id !== user.id && conv.seller_id !== user.id) || trimmed.includes("\0")) {
+    return { error: "errorGeneric" };
+  }
+
   const { data, error: insertError } = await supabase.from("messages").insert({
     conversation_id: conversationId,
     sender_id: user.id,
@@ -108,13 +125,7 @@ export async function sendMessage(
     return { error: "errorGeneric" };
   }
 
-  const { data: conv } = await supabase
-    .from("conversations")
-    .select("buyer_id, seller_id, listing_id, listings(title)")
-    .eq("id", conversationId)
-    .single();
-
-  if (conv) {
+  try {
     const recipientId =
       conv.buyer_id === user.id ? conv.seller_id : conv.buyer_id;
 
@@ -138,8 +149,10 @@ export async function sendMessage(
         listingTitle,
         conversationUrl
       );
-      sendNotificationEmail({ to: recipientEmail, ...email });
+      void sendNotificationEmail({ to: recipientEmail, ...email });
     }
+  } catch {
+    console.error("Could not prepare message notification");
   }
 
   return { message: data };
@@ -169,7 +182,7 @@ export async function getConversations(): Promise<{
     return { error: "errorAuth" };
   }
 
-  const { data: conversations } = await supabase
+  const { data: conversations, error } = await supabase
     .from("conversations")
     .select(
       "id, listing_id, buyer_id, seller_id, created_at, listings(title), buyer:profiles!conversations_buyer_id_fkey(display_name, avatar_path), seller:profiles!conversations_seller_id_fkey(display_name, avatar_path)"
@@ -177,8 +190,8 @@ export async function getConversations(): Promise<{
     .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
     .order("created_at", { ascending: false });
 
-  if (!conversations) {
-    return { conversations: [] };
+  if (error || !conversations) {
+    return { error: "errorGeneric" };
   }
 
   const result = await Promise.all(
@@ -271,6 +284,9 @@ export async function getConversationDetail(conversationId: string, messageLimit
   hasOlderMessages?: boolean;
   error?: string;
 }> {
+  if (!isUuid(conversationId) || !isMessageLimit(messageLimit)) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -281,14 +297,15 @@ export async function getConversationDetail(conversationId: string, messageLimit
     return { error: "errorAuth" };
   }
 
-  const { data: conv } = await supabase
+  const { data: conv, error: conversationError } = await supabase
     .from("conversations")
     .select(
       "id, listing_id, buyer_id, seller_id, response_id, listings(title, price), buyer:profiles!conversations_buyer_id_fkey(display_name, avatar_path), seller:profiles!conversations_seller_id_fkey(display_name, avatar_path)"
     )
     .eq("id", conversationId)
-    .single();
+    .maybeSingle();
 
+  if (conversationError) return { error: "errorUnavailable" };
   if (!conv) {
     return { error: "errorGeneric" };
   }
@@ -332,19 +349,15 @@ export async function getConversationDetail(conversationId: string, messageLimit
     }
   }
 
-  const { count: totalMessages } = await supabase
-    .from("messages")
-    .select("id", { count: "exact", head: true })
-    .eq("conversation_id", conversationId);
-
-  const { data: messages } = await supabase
+  const { data: messages, error: messagesError } = await supabase
     .from("messages")
     .select("id, sender_id, content, created_at")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
-    .limit(messageLimit);
+    .limit(messageLimit + 1);
 
-  const sortedMessages = (messages || []).reverse();
+  if (messagesError || !messages) return { error: "errorUnavailable" };
+  const sortedMessages = messages.slice(0, messageLimit).reverse();
 
   return {
     conversation: {
@@ -360,7 +373,7 @@ export async function getConversationDetail(conversationId: string, messageLimit
       response: responseData,
     },
     messages: sortedMessages,
-    hasOlderMessages: (totalMessages ?? 0) > messageLimit,
+    hasOlderMessages: messages.length > messageLimit,
   };
 }
 
@@ -373,6 +386,9 @@ export async function getOlderMessages(
   hasMore: boolean;
   error?: string;
 }> {
+  if (!isUuid(conversationId) || !isMessageCursor(beforeTimestamp) || !isMessageLimit(limit)) {
+    return { error: "errorGeneric", hasMore: false };
+  }
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "errorAuth", hasMore: false };
@@ -395,7 +411,7 @@ export async function getOlderMessages(
     .order("created_at", { ascending: false })
     .limit(limit + 1);
 
-  if (!data) return { messages: [], hasMore: false };
+  if (!data) return { error: "errorGeneric", hasMore: false };
 
   const hasMore = data.length > limit;
   const page = hasMore ? data.slice(0, limit) : data;
@@ -417,6 +433,9 @@ export async function pollNewMessages(
   };
   error?: string;
 }> {
+  if (!isUuid(conversationId) || (afterTimestamp !== "" && !isMessageCursor(afterTimestamp))) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "errorAuth" };
@@ -431,12 +450,15 @@ export async function pollNewMessages(
     return { error: "errorGeneric" };
   }
 
-  const { data: newMessages } = await supabase
+  let query = supabase
     .from("messages")
     .select("id, sender_id, content, created_at")
     .eq("conversation_id", conversationId)
-    .gt("created_at", afterTimestamp)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (afterTimestamp) query = query.gt("created_at", afterTimestamp);
+  const { data: newMessages, error } = await query;
+  if (error || !newMessages) return { error: "errorGeneric" };
 
   let response: {
     id: string; price: number; message: string; status: string;
@@ -462,12 +484,13 @@ export async function pollNewMessages(
     }
   }
 
-  return { newMessages: newMessages || [], response };
+  return { newMessages, response };
 }
 
 export async function markConversationRead(
   conversationId: string
 ): Promise<void> {
+  if (!isUuid(conversationId)) return;
   const supabase = await createClient();
 
   const {
@@ -475,6 +498,13 @@ export async function markConversationRead(
   } = await supabase.auth.getUser();
 
   if (!user) return;
+
+  const { data: conversation } = await supabase
+    .from("conversations")
+    .select("buyer_id, seller_id")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (!conversation || (conversation.buyer_id !== user.id && conversation.seller_id !== user.id)) return;
 
   await supabase
     .from("conversation_reads")

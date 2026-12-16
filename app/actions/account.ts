@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/utils/supabase/server";
+import { processUploadedImage } from "@/lib/image-processing.server";
 import { redirect } from "next/navigation";
 
 export async function updateProfile(
@@ -20,6 +21,7 @@ export async function updateProfile(
   const avatarFile = formData.get("avatar") as File;
 
   let avatarPath: string | undefined;
+  let previousAvatarPath: string | undefined;
 
   if (avatarFile && avatarFile.size > 0) {
     if (avatarFile.size > 2 * 1024 * 1024) {
@@ -30,22 +32,23 @@ export async function updateProfile(
       return { error: "avatarFormatError" };
     }
 
+    const processed = await processUploadedImage(avatarFile);
+    if (!processed.ok) {
+      return { error: "avatarFormatError" };
+    }
+
     const { data: currentProfile } = await supabase
       .from("profiles")
       .select("avatar_path")
       .eq("id", user.id)
       .single();
 
-    if (currentProfile?.avatar_path) {
-      await supabase.storage.from("avatars").remove([currentProfile.avatar_path]);
-    }
-
-    const ext = avatarFile.name.split(".").pop() || "jpg";
-    const newPath = `${user.id}/avatar_${Date.now()}.${ext}`;
+    previousAvatarPath = currentProfile?.avatar_path ?? undefined;
+    const newPath = `${user.id}/avatar_${crypto.randomUUID()}.${processed.extension}`;
 
     const { error: uploadError } = await supabase.storage
       .from("avatars")
-      .upload(newPath, avatarFile, { contentType: avatarFile.type });
+      .upload(newPath, processed.data, { contentType: processed.contentType });
 
     if (uploadError) {
       return { error: "errorGeneric" };
@@ -67,7 +70,12 @@ export async function updateProfile(
     .upsert({ id: user.id, ...updateData });
 
   if (updateError) {
+    if (avatarPath) await supabase.storage.from("avatars").remove([avatarPath]);
     return { error: "errorGeneric" };
+  }
+
+  if (previousAvatarPath) {
+    await supabase.storage.from("avatars").remove([previousAvatarPath]);
   }
 
   return { success: true };

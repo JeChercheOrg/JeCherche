@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import Link from "next/link";
 import { Pencil, Trash2, CheckCircle, RotateCcw, MessageSquare, Flame, User } from "lucide-react";
@@ -66,9 +67,11 @@ export function AdminListingCard({
   formatDate,
   translations,
 }: AdminListingCardProps) {
+  const t = useTranslations("MyListings");
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [toggleFailed, setToggleFailed] = useState(false);
 
   const coverImage = listing.listing_images?.find((img) => img.position === 0);
   const responseCount = listing.responses?.[0]?.count ?? 0;
@@ -82,7 +85,8 @@ export function AdminListingCard({
 
   async function handleToggleStatus() {
     setToggling(true);
-    await toggleListingStatus(locale, listing.id);
+    const result = await toggleListingStatus(locale, listing.id);
+    setToggleFailed(!!result.error);
     setToggling(false);
   }
 
@@ -216,6 +220,7 @@ export function AdminListingCard({
             </Button>
           </div>
         )}
+        {toggleFailed && <p role="alert" className="text-sm text-error">{t("listingReopenInvalid")}</p>}
       </div>
     </article>
   );

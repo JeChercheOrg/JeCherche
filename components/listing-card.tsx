@@ -44,8 +44,8 @@ export function ListingCard({ listing, locale, formatPrice, formatDate, foundLab
   const isFound = listing.status === "found";
 
   return (
-    <Link href={`/${locale}/listings/${listing.id}`}>
-      <article className="group rounded-lg border border-border bg-surface overflow-hidden transition-shadow duration-200 hover:shadow-md">
+    <Link href={`/${locale}/listings/${listing.id}`} className="block h-full">
+      <article className="group flex h-full flex-col rounded-lg border border-border bg-surface overflow-hidden transition-shadow duration-200 hover:shadow-md">
         <div className={`relative aspect-[4/3] bg-background ${isFound ? "grayscale-[40%]" : ""}`}>
           {coverImage ? (
             <Image
@@ -101,7 +101,7 @@ export function ListingCard({ listing, locale, formatPrice, formatDate, foundLab
             </div>
           )}
         </div>
-        <div className="p-4">
+        <div className="flex flex-1 flex-col p-4">
           <p className="text-lg font-bold text-primary-text mb-1">
             {listing.price === 0 ? (
               <span className="text-sm font-semibold text-text-secondary">{priceTbdLabel || "Prix à déterminer"}</span>
@@ -118,7 +118,7 @@ export function ListingCard({ listing, locale, formatPrice, formatDate, foundLab
               {listing.city} {listing.postal_code}
             </span>
           )}
-          <time dateTime={listing.created_at} className="text-xs text-text-tertiary mt-1 block">
+          <time dateTime={listing.created_at} className="mt-auto block pt-1 text-xs text-text-tertiary">
             {formatDate(new Date(listing.created_at))}
           </time>
         </div>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ListingCard } from "@/components/listing-card";
 import { SITE_URL } from "@/lib/constants";
 import { routing } from "@/i18n/routing";
+import { fetchListingCards } from "@/lib/listing-catalog";
 
 export async function generateMetadata({
   params,
@@ -48,26 +49,11 @@ export default async function FavoritesPage({
 
   const { data: favorites } = await supabase
     .from("favorites")
-    .select(
-      "listing_id, created_at, listings(*, categories(name, name_fr, name_es, name_de), listing_images(storage_path, position), responses(count))"
-    )
+    .select("listing_id")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
-  const listings = (favorites
-    ?.map((f) => f.listings)
-    .filter(Boolean) ?? []) as unknown as Array<{
-    id: string;
-    title: string;
-    price: number;
-    created_at: string;
-    city?: string | null;
-    postal_code?: string | null;
-    status?: string;
-    listing_images?: { storage_path: string; position: number }[];
-    categories?: { name: string; name_fr: string | null; name_es: string | null; name_de: string | null } | null;
-    responses?: { count: number }[];
-  }>;
+  const listings = await fetchListingCards(supabase, favorites?.map((f) => f.listing_id) ?? [], true);
 
   const formatPrice = (price: number) =>
     format.number(price / 100, { style: "currency", currency: "EUR" });

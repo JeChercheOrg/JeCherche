@@ -1,5 +1,18 @@
 import { SITE_URL, SITE_NAME } from "./constants";
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character];
+  });
+}
+
 function formatPrice(cents: number): string {
   return new Intl.NumberFormat("fr-FR", {
     style: "currency",
@@ -29,8 +42,18 @@ function layout(content: string): string {
 </html>`;
 }
 
+function safeUrl(href: string): string {
+  try {
+    const url = new URL(href);
+    if (url.protocol === "https:" || url.protocol === "http:") return url.href;
+  } catch {
+    return SITE_URL;
+  }
+  return SITE_URL;
+}
+
 function button(href: string, label: string): string {
-  return `<a href="${href}" style="display:inline-block;padding:10px 24px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:500">${label}</a>`;
+  return `<a href="${escapeHtml(safeUrl(href))}" style="display:inline-block;padding:10px 24px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:500">${escapeHtml(label)}</a>`;
 }
 
 export function newOfferEmail(
@@ -41,14 +64,15 @@ export function newOfferEmail(
 ) {
   return {
     subject: `Nouvelle offre sur "${listingTitle}"`,
+    text: `${sellerName} a fait une offre de ${formatPrice(offerPrice)} sur votre annonce "${listingTitle}".\n\n${safeUrl(listingUrl)}`,
     html: layout(`
       <p style="margin:0 0 12px;font-size:15px;color:#18181b">
-        <strong>${sellerName}</strong> a fait une offre sur votre annonce.
+        <strong>${escapeHtml(sellerName)}</strong> a fait une offre sur votre annonce.
       </p>
       <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;border-radius:8px;margin:0 0 16px">
         <tr><td style="padding:12px 16px">
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Annonce</p>
-          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${listingTitle}</p>
+          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${escapeHtml(listingTitle)}</p>
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Prix proposé</p>
           <p style="margin:0;font-size:18px;color:#2563eb;font-weight:700">${formatPrice(offerPrice)}</p>
         </td></tr>
@@ -65,9 +89,10 @@ export function newMessageEmail(
 ) {
   return {
     subject: `Nouveau message de ${senderName}`,
+    text: `${senderName} vous a envoyé un message à propos de "${listingTitle}".\n\n${safeUrl(conversationUrl)}`,
     html: layout(`
       <p style="margin:0 0 12px;font-size:15px;color:#18181b">
-        <strong>${senderName}</strong> vous a envoyé un message à propos de <strong>${listingTitle}</strong>.
+        <strong>${escapeHtml(senderName)}</strong> vous a envoyé un message à propos de <strong>${escapeHtml(listingTitle)}</strong>.
       </p>
       <p style="margin:0;text-align:center">${button(conversationUrl, "Lire le message")}</p>
     `),
@@ -81,6 +106,7 @@ export function offerAcceptedEmail(
 ) {
   return {
     subject: `Offre acceptée sur "${listingTitle}" !`,
+    text: `Votre offre de ${formatPrice(offerPrice)} sur "${listingTitle}" a été acceptée.\n\n${safeUrl(listingUrl)}`,
     html: layout(`
       <p style="margin:0 0 12px;font-size:15px;color:#18181b">
         Bonne nouvelle ! Votre offre a été <strong style="color:#16a34a">acceptée</strong>.
@@ -88,7 +114,7 @@ export function offerAcceptedEmail(
       <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0fdf4;border-radius:8px;margin:0 0 16px">
         <tr><td style="padding:12px 16px">
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Annonce</p>
-          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${listingTitle}</p>
+          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${escapeHtml(listingTitle)}</p>
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Votre offre</p>
           <p style="margin:0;font-size:18px;color:#16a34a;font-weight:700">${formatPrice(offerPrice)}</p>
         </td></tr>
@@ -106,14 +132,15 @@ export function listingAcceptedEmail(
 ) {
   return {
     subject: `${buyerName} a accepté votre prix sur "${listingTitle}" !`,
+    text: `${buyerName} a accepté votre prix de ${formatPrice(price)} sur "${listingTitle}".\n\n${safeUrl(listingUrl)}`,
     html: layout(`
       <p style="margin:0 0 12px;font-size:15px;color:#18181b">
-        Bonne nouvelle ! <strong>${buyerName}</strong> a <strong style="color:#16a34a">accepté votre prix</strong> sur votre annonce.
+        Bonne nouvelle ! <strong>${escapeHtml(buyerName)}</strong> a <strong style="color:#16a34a">accepté votre prix</strong> sur votre annonce.
       </p>
       <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0fdf4;border-radius:8px;margin:0 0 16px">
         <tr><td style="padding:12px 16px">
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Annonce</p>
-          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${listingTitle}</p>
+          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${escapeHtml(listingTitle)}</p>
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Prix accepté</p>
           <p style="margin:0;font-size:18px;color:#16a34a;font-weight:700">${formatPrice(price)}</p>
         </td></tr>
@@ -129,9 +156,10 @@ export function offerRejectedEmail(
 ) {
   return {
     subject: `Offre refusée sur "${listingTitle}"`,
+    text: `Votre offre sur "${listingTitle}" a été refusée.\n\n${safeUrl(listingUrl)}`,
     html: layout(`
       <p style="margin:0 0 12px;font-size:15px;color:#18181b">
-        Malheureusement, votre offre sur <strong>${listingTitle}</strong> a été <strong style="color:#dc2626">refusée</strong>.
+        Malheureusement, votre offre sur <strong>${escapeHtml(listingTitle)}</strong> a été <strong style="color:#dc2626">refusée</strong>.
       </p>
       <p style="margin:0;text-align:center">${button(listingUrl, "Voir l'annonce")}</p>
     `),
@@ -148,6 +176,7 @@ export function favoritePriceChangedEmail(
   const newLabel = newPrice === 0 ? "Prix à déterminer" : formatPrice(newPrice);
   return {
     subject: `Prix modifié sur "${listingTitle}"`,
+    text: `Le prix de "${listingTitle}" est passé de ${oldLabel} à ${newLabel}.\n\n${safeUrl(listingUrl)}`,
     html: layout(`
       <p style="margin:0 0 12px;font-size:15px;color:#18181b">
         Le prix d'une annonce que vous suivez a été modifié.
@@ -155,7 +184,7 @@ export function favoritePriceChangedEmail(
       <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;border-radius:8px;margin:0 0 16px">
         <tr><td style="padding:12px 16px">
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Annonce</p>
-          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${listingTitle}</p>
+          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${escapeHtml(listingTitle)}</p>
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Ancien prix</p>
           <p style="margin:0 0 8px;font-size:16px;color:#a1a1aa;font-weight:500;text-decoration:line-through">${oldLabel}</p>
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Nouveau prix</p>
@@ -183,6 +212,7 @@ export function favoriteStatusChangedEmail(
     subject: isFound
       ? `"${listingTitle}" a été pourvue`
       : `"${listingTitle}" est de nouveau disponible !`,
+    text: `"${listingTitle}" ${isFound ? "a été pourvue" : "est de nouveau disponible"}.\n\n${safeUrl(listingUrl)}`,
     html: layout(`
       <p style="margin:0 0 12px;font-size:15px;color:#18181b">
         Une annonce que vous suivez ${statusText}
@@ -190,7 +220,7 @@ export function favoriteStatusChangedEmail(
       <table width="100%" cellpadding="0" cellspacing="0" style="background:${bgColor};border-radius:8px;margin:0 0 16px">
         <tr><td style="padding:12px 16px">
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Annonce</p>
-          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${listingTitle}</p>
+          <p style="margin:0 0 8px;font-size:15px;color:#18181b;font-weight:500">${escapeHtml(listingTitle)}</p>
           <p style="margin:0 0 4px;font-size:13px;color:#71717a">Statut</p>
           <p style="margin:0;font-size:18px;color:${statusColor};font-weight:700">${statusLabel}</p>
         </td></tr>

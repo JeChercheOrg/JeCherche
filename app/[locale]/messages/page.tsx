@@ -28,7 +28,9 @@ export default async function MessagesPage({
         {t("inbox")}
       </h1>
 
-      {conversations.length === 0 ? (
+      {result.error ? (
+        <p role="alert" className="text-sm text-error">{t("errorGeneric")}</p>
+      ) : conversations.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <MessageCircle className="h-10 w-10 text-text-tertiary mb-3" />
           <p className="text-sm text-text-tertiary">

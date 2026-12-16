@@ -13,6 +13,7 @@ import { MessageBubble } from "@/components/message-bubble";
 import { ConversationOfferCard } from "@/components/conversation-offer-card";
 import { UserAvatar } from "@/components/user-avatar";
 import { ArrowLeft, Send, Loader2 } from "lucide-react";
+import { track } from "@vercel/analytics";
 
 interface Message {
   id: string;
@@ -110,8 +111,6 @@ export function ConversationView({
     const interval = setInterval(async () => {
       const lastTimestamp =
         messages.length > 0 ? messages[messages.length - 1].created_at : "";
-      if (!lastTimestamp) return;
-
       const result = await pollNewMessages(conversation.id, lastTimestamp);
       if (result.newMessages && result.newMessages.length > 0) {
         const container = scrollContainerRef.current;
@@ -160,7 +159,7 @@ export function ConversationView({
           container.scrollTop = container.scrollHeight - prevScrollHeight;
         }
       });
-    } else {
+    } else if (!result.error) {
       setHasOlderMessages(false);
     }
 
@@ -184,6 +183,7 @@ export function ConversationView({
     const result = await sendMessage(conversation.id, trimmed);
 
     if (!result.error && result.message) {
+      track("message_sent");
       setMessages((prev) => {
         if (prev.some((m) => m.id === result.message!.id)) return prev;
         return [...prev, result.message!];

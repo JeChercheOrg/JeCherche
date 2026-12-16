@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { updateListing } from "@/app/actions/listings";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import { Camera, X } from "lucide-react";
+import { ListingBudgetField, ListingTextFields } from "@/app/[locale]/listings/create/listing-fields";
+import { LISTING_IMAGE_TYPES, MAX_IMAGES, listingImageError } from "@/app/[locale]/listings/create/listing-form-values";
 
 interface ExistingImage {
   id: string;
@@ -47,11 +47,11 @@ export default function EditListingForm({
 }) {
   const t = useTranslations("CreateListing");
   const tMy = useTranslations("MyListings");
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const errorSummary = useRef<HTMLDivElement>(null);
 
   const [title, setTitle] = useState(listing.title);
   const [description, setDescription] = useState(listing.description || "");
-  const [price, setPrice] = useState((listing.price / 100).toString());
+  const [price, setPrice] = useState(listing.price === 0 ? "" : (listing.price / 100).toString());
   const [categoryId, setCategoryId] = useState(listing.category_id);
   const [city, setCity] = useState(listing.city || "");
   const [postalCode, setPostalCode] = useState(listing.postal_code || "");
@@ -59,8 +59,8 @@ export default function EditListingForm({
   const [longitude, setLongitude] = useState<number | null>(listing.longitude ?? null);
   const [deliveryAvailable, setDeliveryAvailable] = useState(listing.delivery_available || false);
 
-  const [existingImages, setExistingImages] = useState<ExistingImage[]>(
-    (listing.listing_images || []).sort((a, b) => a.position - b.position)
+  const [existingImages] = useState<ExistingImage[]>(
+    () => [...(listing.listing_images ?? [])].sort((a, b) => a.position - b.position)
   );
   const [imagesToDelete, setImagesToDelete] = useState<string[]>([]);
   const [newImages, setNewImages] = useState<File[]>([]);
@@ -70,23 +70,35 @@ export default function EditListingForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (error) errorSummary.current?.focus();
+  }, [error]);
+
   const totalImages =
     existingImages.length - imagesToDelete.length + newImages.length;
+  const coverImage = existingImages.find((img) => !imagesToDelete.includes(img.storage_path));
 
   function handleRemoveExisting(storagePath: string) {
     setImagesToDelete((prev) => [...prev, storagePath]);
+    setFieldErrors((prev) => ({ ...prev, images: "" }));
   }
 
   function handleRestoreExisting(storagePath: string) {
+    if (totalImages >= MAX_IMAGES) {
+      setFieldErrors((prev) => ({ ...prev, images: t("imageLimitError") }));
+      return;
+    }
     setImagesToDelete((prev) => prev.filter((p) => p !== storagePath));
   }
 
   function handleNewImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
-    const allowed = 5 - totalImages;
+    e.target.value = "";
+    if (!files.length) return;
 
-    if (files.length > allowed) {
-      setFieldErrors((prev) => ({ ...prev, images: t("imageLimitError") }));
+    const imageError = listingImageError(totalImages + files.length, files);
+    if (imageError) {
+      setFieldErrors((prev) => ({ ...prev, images: t(imageError) }));
       return;
     }
 
@@ -95,24 +107,19 @@ export default function EditListingForm({
       ...prev,
       ...files.map((f) => URL.createObjectURL(f)),
     ]);
-    setFieldErrors((prev) => {
-      const { images: _, ...rest } = prev;
-      return rest;
-    });
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+    setFieldErrors((prev) => ({ ...prev, images: "" }));
   }
 
   function removeNewImage(index: number) {
     URL.revokeObjectURL(newPreviews[index]);
     setNewImages(newImages.filter((_, i) => i !== index));
     setNewPreviews(newPreviews.filter((_, i) => i !== index));
+    setFieldErrors((prev) => ({ ...prev, images: "" }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
     setFieldErrors({});
@@ -140,6 +147,7 @@ export default function EditListingForm({
         translated[key] = t(val);
       }
       setFieldErrors(translated);
+      setError(t("errorFields"));
       setLoading(false);
       return;
     }
@@ -151,36 +159,28 @@ export default function EditListingForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form onSubmit={handleSubmit} noValidate aria-busy={loading}>
+      <fieldset disabled={loading} className="space-y-8">
       {error && (
-        <div className="rounded-md bg-error-light border border-error/20 px-4 py-3">
+        <div ref={errorSummary} tabIndex={-1} role="alert" className="rounded-md bg-error-light border border-error/20 px-4 py-3">
           <p className="text-sm text-error">{error}</p>
         </div>
       )}
 
       <section className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-5">
-        <Input
-          label={t("title")}
-          id="title"
-          type="text"
-          required
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          error={fieldErrors.title}
-        />
-
-        <Textarea
-          label={t("description")}
-          id="description"
-          rows={4}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
+        <ListingTextFields
+          title={title}
+          description={description}
+          setTitle={setTitle}
+          setDescription={setDescription}
+          errors={fieldErrors}
         />
 
         <Select
           label={t("category")}
           id="category"
           required
+          aria-invalid={Boolean(fieldErrors.category_id)}
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
           error={fieldErrors.category_id}
@@ -211,6 +211,7 @@ export default function EditListingForm({
           noResultLabel={t("cityNoResult")}
           onSelect={(c, p, lat, lng) => { setCity(c); setPostalCode(p); setLatitude(lat); setLongitude(lng); }}
         />
+        <p className="text-xs text-text-secondary">{t("cityHelp")}</p>
 
         <label className="flex items-center gap-3 cursor-pointer">
           <input
@@ -226,32 +227,7 @@ export default function EditListingForm({
       </section>
 
       <section className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-5">
-        <div className="space-y-1.5">
-          <label
-            htmlFor="price"
-            className="text-sm font-medium text-text-primary"
-          >
-            {t("price")}
-          </label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text-tertiary font-medium">
-              EUR
-            </span>
-            <input
-              id="price"
-              type="number"
-              step="0.01"
-              min="0"
-              required
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className="h-11 w-full rounded-md border border-border bg-surface pl-12 pr-3 text-sm text-text-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary hover:border-border-hover"
-            />
-          </div>
-          {fieldErrors.price && (
-            <p className="text-xs text-error">{fieldErrors.price}</p>
-          )}
-        </div>
+        <ListingBudgetField value={price} onChange={setPrice} error={fieldErrors.price} />
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-text-primary">
@@ -261,7 +237,7 @@ export default function EditListingForm({
 
           {existingImages.length > 0 && (
             <div className="flex gap-3 overflow-x-auto pb-2">
-              {existingImages.map((img) => {
+              {existingImages.map((img, i) => {
                 const isMarkedForDelete = imagesToDelete.includes(
                   img.storage_path
                 );
@@ -269,13 +245,13 @@ export default function EditListingForm({
                   <div key={img.id} className="relative shrink-0 group">
                     <Image
                       src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/listing-images/${img.storage_path}`}
-                      alt={`Image ${img.position + 1}`}
+                      alt={t("photoPreview", { number: i + 1 })}
                       width={80}
                       height={80}
                       className={`w-20 h-20 object-cover rounded-lg border border-border ${isMarkedForDelete ? "opacity-30" : ""
                         }`}
                     />
-                    {img.position === 0 && !isMarkedForDelete && (
+                    {img === coverImage && (
                       <span className="absolute bottom-1 left-1 bg-primary text-text-primary text-[10px] px-1.5 py-0.5 rounded font-medium">
                         {t("coverLabel")}
                       </span>
@@ -286,13 +262,14 @@ export default function EditListingForm({
                         onClick={() => handleRestoreExisting(img.storage_path)}
                         className="absolute inset-0 flex items-center justify-center text-xs font-medium text-text-secondary bg-surface/60 rounded-lg"
                       >
-                        Undo
+                        {t("restorePhoto")}
                       </button>
                     ) : (
                       <button
                         type="button"
+                        aria-label={t("removePhoto", { number: i + 1 })}
                         onClick={() => handleRemoveExisting(img.storage_path)}
-                        className="absolute -top-1.5 -right-1.5 bg-error text-text-inverse rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute -top-1.5 -right-1.5 bg-error text-text-inverse rounded-full w-5 h-5 flex items-center justify-center"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -307,15 +284,24 @@ export default function EditListingForm({
             <div className="flex gap-3 overflow-x-auto pb-2">
               {newPreviews.map((src, i) => (
                 <div key={`new-${i}`} className="relative shrink-0 group">
-                  <img
+                  <Image
                     src={src}
-                    alt={`New ${i + 1}`}
+                    alt={t("photoPreview", { number: existingImages.length + i + 1 })}
+                    width={80}
+                    height={80}
+                    unoptimized
                     className="w-20 h-20 object-cover rounded-lg border border-border"
                   />
+                  {!coverImage && i === 0 && (
+                    <span className="absolute bottom-1 left-1 bg-primary text-text-primary text-[10px] px-1.5 py-0.5 rounded font-medium">
+                      {t("coverLabel")}
+                    </span>
+                  )}
                   <button
                     type="button"
+                    aria-label={t("removePhoto", { number: existingImages.length + i + 1 })}
                     onClick={() => removeNewImage(i)}
-                    className="absolute -top-1.5 -right-1.5 bg-error text-text-inverse rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute -top-1.5 -right-1.5 bg-error text-text-inverse rounded-full w-5 h-5 flex items-center justify-center"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -324,25 +310,24 @@ export default function EditListingForm({
             </div>
           )}
 
-          {totalImages < 5 && (
-            <label className="flex flex-col items-center justify-center cursor-pointer border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary hover:bg-primary-light/50 transition-colors">
+          {totalImages < MAX_IMAGES && (
+            <label className="flex flex-col items-center justify-center cursor-pointer border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary hover:bg-primary-light/50 focus-within:ring-2 focus-within:ring-primary transition-colors">
               <Camera className="h-8 w-8 text-text-tertiary mb-2" />
               <span className="text-sm font-medium text-text-secondary">
                 {t("addImages")}
               </span>
               <input
-                ref={fileInputRef}
                 type="file"
                 multiple
-                accept="image/jpeg,image/png,image/webp"
+                accept={LISTING_IMAGE_TYPES.join(",")}
                 onChange={handleNewImageChange}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           )}
 
           {fieldErrors.images && (
-            <p className="text-xs text-error">{fieldErrors.images}</p>
+            <p role="alert" className="text-xs text-error">{fieldErrors.images}</p>
           )}
         </div>
       </section>
@@ -352,6 +337,7 @@ export default function EditListingForm({
           {loading ? tMy("saving") : tMy("save")}
         </Button>
       </div>
+      </fieldset>
     </form>
   );
 }

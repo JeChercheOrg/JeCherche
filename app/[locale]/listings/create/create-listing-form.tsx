@@ -1,17 +1,28 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { track } from "@vercel/analytics";
+import { useFormatter, useTranslations } from "next-intl";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { createListing } from "@/app/actions/listings";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import { Camera, X, Trash2 } from "lucide-react";
 import { useListingDraft } from "@/lib/use-listing-draft";
+import { ListingBudgetField, ListingTextFields } from "./listing-fields";
+import { LISTING_IMAGE_TYPES, MAX_IMAGES, listingImageError, parseListingBudget } from "./listing-form-values";
 
 const DRAFT_KEY = "vendsmoi:draft:create-listing";
+
+function trackPublicationEvent(event: "listing_form_started" | "listing_published") {
+  try {
+    track(event);
+  } catch {
+    // Analytics must not interfere with publication.
+  }
+}
 
 interface Category {
   id: string;
@@ -26,7 +37,11 @@ export default function CreateListingForm({
   categories: Category[];
 }) {
   const t = useTranslations("CreateListing");
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const format = useFormatter();
+  const router = useRouter();
+  const started = useRef(false);
+  const published = useRef(false);
+  const errorSummary = useRef<HTMLDivElement>(null);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -38,6 +53,7 @@ export default function CreateListingForm({
   const [postalCode, setPostalCode] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
+  const [locationVersion, setLocationVersion] = useState(0);
   const [deliveryAvailable, setDeliveryAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -59,6 +75,7 @@ export default function CreateListingForm({
         setLatitude(savedText.latitude);
         setLongitude(savedText.longitude);
         setDeliveryAvailable(savedText.deliveryAvailable);
+        setLocationVersion((version) => version + 1);
       }
       if (savedImages.length > 0) {
         setImages(savedImages);
@@ -67,12 +84,28 @@ export default function CreateListingForm({
     }
   );
 
+  useEffect(() => () => {
+    if (published.current) clearDraft();
+  }, [clearDraft]);
+
+  useEffect(() => {
+    if (error) errorSummary.current?.focus();
+  }, [error]);
+
+  function trackStart() {
+    if (started.current) return;
+    started.current = true;
+    trackPublicationEvent("listing_form_started");
+  }
+
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
-    const totalImages = images.length + files.length;
+    e.target.value = "";
+    if (!files.length) return;
 
-    if (totalImages > 5) {
-      setFieldErrors((prev) => ({ ...prev, images: t("imageLimitError") }));
+    const imageError = listingImageError(images.length + files.length, files);
+    if (imageError) {
+      setFieldErrors((prev) => ({ ...prev, images: t(imageError) }));
       return;
     }
 
@@ -84,24 +117,20 @@ export default function CreateListingForm({
 
     setImages(newImages);
     setPreviews(newPreviews);
-    setFieldErrors((prev) => {
-      const { images: _, ...rest } = prev;
-      return rest;
-    });
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+    setFieldErrors((prev) => ({ ...prev, images: "" }));
   }
 
   function removeImage(index: number) {
     URL.revokeObjectURL(previews[index]);
     setImages(images.filter((_, i) => i !== index));
     setPreviews(previews.filter((_, i) => i !== index));
+    setFieldErrors((prev) => ({ ...prev, images: "" }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
+    trackStart();
     setLoading(true);
     setError(null);
     setFieldErrors({});
@@ -118,28 +147,29 @@ export default function CreateListingForm({
     formData.set("delivery_available", deliveryAvailable.toString());
     images.forEach((img) => formData.append("images", img));
 
-    // A successful submit redirects away, so clear the draft optimistically.
-    // If the action returns an error below, we re-save it.
-    clearDraft();
-
-    const result = await createListing(locale, formData);
-
-    if (result?.fieldErrors) {
-      saveDraft();
-      const translated: Record<string, string> = {};
-      for (const [key, val] of Object.entries(result.fieldErrors)) {
-        translated[key] = t(val);
+    saveDraft();
+    try {
+      const result = await createListing(formData);
+      if (result.listingId) {
+        published.current = true;
+        clearDraft();
+        previews.forEach((src) => URL.revokeObjectURL(src));
+        trackPublicationEvent("listing_published");
+        router.replace(`/${locale}/listings/create?published=${result.listingId}`);
+        return;
       }
-      setFieldErrors(translated);
-      setLoading(false);
-      return;
+      if (result.fieldErrors) {
+        setFieldErrors(Object.fromEntries(
+          Object.entries(result.fieldErrors).map(([field, key]) => [field, t(key)])
+        ));
+        setError(t("errorFields"));
+      } else {
+        setError(t(result.error ?? "errorGeneric"));
+      }
+    } catch {
+      setError(t("errorGeneric"));
     }
-
-    if (result?.error) {
-      saveDraft();
-      setError(t(result.error));
-      setLoading(false);
-    }
+    setLoading(false);
   }
 
   const hasContent =
@@ -166,6 +196,7 @@ export default function CreateListingForm({
     setPostalCode("");
     setLatitude(null);
     setLongitude(null);
+    setLocationVersion((version) => version + 1);
     setDeliveryAvailable(false);
     setError(null);
     setFieldErrors({});
@@ -173,40 +204,33 @@ export default function CreateListingForm({
     setConfirmingClear(false);
   }
 
+  const previewBudget = parseListingBudget(price);
+  const previewCategory = categories.find((category) => category.id === categoryId)?.name;
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form onSubmit={handleSubmit} onFocusCapture={trackStart} noValidate aria-busy={loading}>
+      <fieldset disabled={loading} className="space-y-8">
       {error && (
-        <div className="rounded-md bg-error-light border border-error/20 px-4 py-3">
+        <div ref={errorSummary} tabIndex={-1} role="alert" className="rounded-md bg-error-light border border-error/20 px-4 py-3">
           <p className="text-sm text-error">{error}</p>
         </div>
       )}
 
       {/* Details section */}
       <section className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-5">
-        <Input
-          label={t("title")}
-          id="title"
-          type="text"
-          required
-          placeholder={t("titlePlaceholder")}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          error={fieldErrors.title}
-        />
-
-        <Textarea
-          label={t("description")}
-          id="description"
-          rows={4}
-          placeholder={t("descriptionPlaceholder")}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
+        <ListingTextFields
+          title={title}
+          description={description}
+          setTitle={setTitle}
+          setDescription={setDescription}
+          errors={fieldErrors}
         />
 
         <Select
           label={t("category")}
           id="category"
           required
+          aria-invalid={Boolean(fieldErrors.category_id)}
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
           error={fieldErrors.category_id}
@@ -223,8 +247,11 @@ export default function CreateListingForm({
       {/* Location & delivery section */}
       <section className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-5">
         <AddressAutocomplete
+          key={locationVersion}
           label={t("city")}
           placeholder={t("cityPlaceholder")}
+          defaultCity={city}
+          defaultPostalCode={postalCode}
           geolocateLabel={t("geolocate")}
           geolocateMessages={{
             denied: t("geoDenied"),
@@ -236,6 +263,7 @@ export default function CreateListingForm({
           noResultLabel={t("cityNoResult")}
           onSelect={(c, p, lat, lng) => { setCity(c); setPostalCode(p); setLatitude(lat); setLongitude(lng); }}
         />
+        <p className="text-xs text-text-secondary">{t("cityHelp")}</p>
 
         <label className="flex items-center gap-3 cursor-pointer">
           <input
@@ -252,29 +280,7 @@ export default function CreateListingForm({
 
       {/* Budget & Photos section */}
       <section className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-5">
-        <div className="space-y-1.5">
-          <label htmlFor="price" className="text-sm font-medium text-text-primary">
-            {t("price")}
-          </label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text-tertiary font-medium">
-              EUR
-            </span>
-            <input
-              id="price"
-              type="number"
-              step="0.01"
-              min="0"
-              required
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className="h-11 w-full rounded-md border border-border bg-surface pl-12 pr-3 text-sm text-text-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary hover:border-border-hover"
-            />
-          </div>
-          {fieldErrors.price && (
-            <p className="text-xs text-error">{fieldErrors.price}</p>
-          )}
-        </div>
+        <ListingBudgetField value={price} onChange={setPrice} error={fieldErrors.price} />
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-text-primary">
@@ -286,9 +292,12 @@ export default function CreateListingForm({
             <div className="flex gap-3 overflow-x-auto pb-2">
               {previews.map((src, i) => (
                 <div key={i} className="relative shrink-0 group">
-                  <img
+                  <Image
                     src={src}
-                    alt={`Preview ${i + 1}`}
+                    alt={t("photoPreview", { number: i + 1 })}
+                    width={80}
+                    height={80}
+                    unoptimized
                     className="w-20 h-20 object-cover rounded-lg border border-border"
                   />
                   {i === 0 && (
@@ -298,8 +307,9 @@ export default function CreateListingForm({
                   )}
                   <button
                     type="button"
+                    aria-label={t("removePhoto", { number: i + 1 })}
                     onClick={() => removeImage(i)}
-                    className="absolute -top-1.5 -right-1.5 bg-error text-text-inverse rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute -top-1.5 -right-1.5 bg-error text-text-inverse rounded-full w-5 h-5 flex items-center justify-center"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -308,28 +318,45 @@ export default function CreateListingForm({
             </div>
           )}
 
-          {images.length < 5 && (
-            <label className="flex flex-col items-center justify-center cursor-pointer border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary hover:bg-primary-light/50 transition-colors">
+          {images.length < MAX_IMAGES && (
+            <label className="flex flex-col items-center justify-center cursor-pointer border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary hover:bg-primary-light/50 focus-within:ring-2 focus-within:ring-primary transition-colors">
               <Camera className="h-8 w-8 text-text-tertiary mb-2" />
               <span className="text-sm font-medium text-text-secondary">
                 {t("addImages")}
               </span>
               <input
-                ref={fileInputRef}
                 type="file"
                 multiple
-                accept="image/jpeg,image/png,image/webp"
+                accept={LISTING_IMAGE_TYPES.join(",")}
                 onChange={handleImageChange}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           )}
 
           {fieldErrors.images && (
-            <p className="text-xs text-error">{fieldErrors.images}</p>
+            <p role="alert" className="text-xs text-error">{fieldErrors.images}</p>
           )}
         </div>
       </section>
+
+      {hasContent && (
+        <details className="rounded-xl border border-border bg-surface p-4 sm:p-6">
+          <summary className="cursor-pointer font-semibold text-text-primary">{t("previewLabel")}</summary>
+          <div className="mt-4 space-y-2 break-words">
+            {title.trim() && <p className="font-semibold text-text-primary">{title.trim()}</p>}
+            {(previewCategory || city) && (
+              <p className="text-sm text-text-secondary">{[previewCategory, city].filter(Boolean).join(" · ")}</p>
+            )}
+            {previewBudget !== undefined && (
+              <p className="text-sm text-text-secondary">
+                {t("price")}: {previewBudget === 0 ? t("budgetTbd") : format.number(previewBudget / 100, { style: "currency", currency: "EUR" })}
+              </p>
+            )}
+            {description.trim() && <p className="whitespace-pre-wrap text-sm text-text-primary">{description.trim()}</p>}
+          </div>
+        </details>
+      )}
 
       {/* Submit */}
       <div className="sticky bottom-4 sm:static space-y-3">
@@ -373,6 +400,7 @@ export default function CreateListingForm({
             </button>
           ))}
       </div>
+      </fieldset>
     </form>
   );
 }

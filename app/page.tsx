@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
+import { fetchListingCards, getListingCatalog } from "@/lib/listing-catalog";
 
 function formatPrice(cents: number): string {
   return new Intl.NumberFormat("fr-FR", {
@@ -18,10 +19,8 @@ function formatDate(date: string): string {
 export default async function Home() {
   const supabase = await createClient();
 
-  const { data: listings } = await supabase
-    .from("listings")
-    .select("*, categories(name)")
-    .order("created_at", { ascending: false });
+  const catalog = await getListingCatalog();
+  const listings = await fetchListingCards(supabase, catalog?.publicRows.map((row) => row.id) ?? []);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">

@@ -4,6 +4,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { ResponseActions } from "@/components/response-actions";
 import { ResponseAdminActions } from "@/components/response-admin-actions";
 import { ContactButton } from "@/components/contact-button";
+import { ReportLink } from "@/components/report-link";
 
 interface ResponseCardProps {
   response: {
@@ -161,6 +162,7 @@ export function ResponseCard({
             />
           )}
           <ContactButton locale={locale} responseId={response.id} />
+          {!isOwn && <ReportLink locale={locale} type="offer" id={response.id} />}
         </div>
       )}
 

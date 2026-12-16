@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getListingCatalog, fetchListingCards } from "@/lib/listing-catalog";
+import type { CatalogListing, ModerationCategory } from "@/lib/listing-policy";
 
 /**
  * Shared building blocks for the programmatic SEO "hub" pages
@@ -10,24 +12,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  */
 
 export const HUB_PAGE_SIZE = 24;
+export const CATEGORY_CITY_MIN_LISTINGS = 3;
 
 // Static path segment that disambiguates city hubs from category hubs.
 // `/recherche/villes/[city]` (static "villes" wins) vs `/recherche/[category]`.
 export const CITY_SEGMENT = "villes";
 
-export const HUB_LISTING_SELECT =
-  "*, categories(name, name_fr, name_es, name_de), listing_images(storage_path, position), responses(count)";
-
-export const HUB_LOCALES = ["fr", "en", "es", "de"] as const;
-export type HubLocale = (typeof HUB_LOCALES)[number];
-
-export type CategoryRow = {
-  id: string;
-  name: string;
-  name_fr: string | null;
-  name_es: string | null;
-  name_de: string | null;
-};
+export type CategoryRow = ModerationCategory;
 
 export type HubListing = {
   id: string;
@@ -59,11 +50,6 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Escape Postgres LIKE/ILIKE wildcards so a value matches literally. */
-function escapeLike(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
-}
-
 export function getLocalizedCategoryName(
   category: CategoryRow,
   locale: string
@@ -76,18 +62,6 @@ export function getLocalizedCategoryName(
 
 export function getCategorySlug(category: CategoryRow, locale: string): string {
   return slugify(getLocalizedCategoryName(category, locale));
-}
-
-/** Slug of a category in every locale (used to build hreflang alternates). */
-export function getCategorySlugsByLocale(
-  category: CategoryRow
-): Record<HubLocale, string> {
-  return {
-    fr: getCategorySlug(category, "fr"),
-    en: getCategorySlug(category, "en"),
-    es: getCategorySlug(category, "es"),
-    de: getCategorySlug(category, "de"),
-  };
 }
 
 export async function fetchCategories(
@@ -113,21 +87,13 @@ export async function resolveCategoryBySlug(
  * Distinct cities that currently have at least one active listing, grouped by
  * slug. The canonical display name is the most frequent raw spelling.
  */
-export async function getCityHubs(
-  supabase: SupabaseClient
-): Promise<CityHub[]> {
-  const { data } = await supabase
-    .from("listings")
-    .select("city")
-    .eq("status", "active")
-    .not("city", "is", null);
-
+export function groupCityHubs(rows: CatalogListing[]): CityHub[] {
   const groups = new Map<
     string,
     { count: number; spellings: Map<string, number> }
   >();
 
-  for (const row of (data ?? []) as { city: string | null }[]) {
+  for (const row of rows) {
     const raw = row.city?.trim();
     if (!raw) continue;
     const slug = slugify(raw);
@@ -155,59 +121,48 @@ export async function getCityHubs(
   return hubs;
 }
 
-export async function resolveCityBySlug(
-  supabase: SupabaseClient,
-  slug: string
-): Promise<CityHub | null> {
-  const hubs = await getCityHubs(supabase);
+export async function getCityHubs() {
+  const catalog = await getListingCatalog();
+  return groupCityHubs(catalog?.publicRows ?? []);
+}
+
+export async function resolveCityBySlug(slug: string): Promise<CityHub | null> {
+  const hubs = await getCityHubs();
   return hubs.find((h) => h.slug === slug) ?? null;
 }
 
 export type HubListingQuery = {
   categoryId?: string;
-  city?: string;
+  citySlug?: string;
   page: number;
 };
 
-/** Fetch a paginated set of active listings for a hub, with an exact count. */
+export async function getHubRows({ categoryId, citySlug }: Omit<HubListingQuery, "page">) {
+  const catalog = await getListingCatalog();
+  return (catalog?.publicRows ?? []).filter((row) =>
+    (!categoryId || row.category_id === categoryId) &&
+    (!citySlug || (row.city && slugify(row.city) === citySlug))
+  );
+}
+
 export async function queryHubListings(
   supabase: SupabaseClient,
-  { categoryId, city, page }: HubListingQuery
+  { page, ...filters }: HubListingQuery
 ): Promise<{ listings: HubListing[]; count: number }> {
   const from = (page - 1) * HUB_PAGE_SIZE;
-  const to = from + HUB_PAGE_SIZE - 1;
-
-  let query = supabase
-    .from("listings")
-    .select(HUB_LISTING_SELECT, { count: "exact" })
-    .eq("status", "active")
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: true });
-
-  if (categoryId) query = query.eq("category_id", categoryId);
-  if (city) query = query.ilike("city", escapeLike(city));
-
-  const { data, count } = await query.range(from, to);
-  return { listings: (data ?? []) as HubListing[], count: count ?? 0 };
+  const rows = await getHubRows(filters);
+  const listings = await fetchListingCards(supabase, rows.slice(from, from + HUB_PAGE_SIZE).map((row) => row.id));
+  return { listings, count: rows.length };
 }
 
 /** Distinct (category, city) pairs that currently have active listings. */
-export async function getCategoryCityHubs(
-  supabase: SupabaseClient
-): Promise<{ categoryId: string; citySlug: string; cityName: string; count: number }[]> {
-  const { data } = await supabase
-    .from("listings")
-    .select("category_id, city")
-    .eq("status", "active")
-    .not("city", "is", null)
-    .not("category_id", "is", null);
-
+export function groupCategoryCityHubs(rows: CatalogListing[]) {
   const groups = new Map<
     string,
     { categoryId: string; citySlug: string; spellings: Map<string, number>; count: number }
   >();
 
-  for (const row of (data ?? []) as { category_id: string | null; city: string | null }[]) {
+  for (const row of rows) {
     const raw = row.city?.trim();
     const categoryId = row.category_id;
     if (!raw || !categoryId) continue;
@@ -237,4 +192,9 @@ export async function getCategoryCityHubs(
       count: group.count,
     };
   });
+}
+
+export async function getCategoryCityHubs() {
+  const catalog = await getListingCatalog();
+  return groupCategoryCityHubs(catalog?.publicRows ?? []);
 }

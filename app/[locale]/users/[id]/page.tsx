@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fetchListingCards, getListingCatalog } from "@/lib/listing-catalog";
 import { createClient } from "@/utils/supabase/server";
 import { getTranslations, getFormatter, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -6,6 +7,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { ListingCard } from "@/components/listing-card";
 import { JsonLd } from "@/components/json-ld";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { ReportLink } from "@/components/report-link";
 import { SITE_URL } from "@/lib/constants";
 import { routing } from "@/i18n/routing";
 import { getFavoriteIds } from "@/app/actions/favorites";
@@ -76,11 +78,9 @@ export default async function PublicProfilePage({
     ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${profile.avatar_path}`
     : null;
 
-  const { data: listings } = await supabase
-    .from("listings")
-    .select("*, categories(name, name_fr, name_es, name_de), listing_images(storage_path, position), responses(count)")
-    .eq("user_id", id)
-    .order("created_at", { ascending: false });
+  const catalog = await getListingCatalog();
+  const listings = await fetchListingCards(supabase,
+    catalog?.publicRows.filter((row) => row.user_id === id).map((row) => row.id) ?? []);
 
   const {
     data: { user },
@@ -136,6 +136,7 @@ export default async function PublicProfilePage({
           <p className="text-sm text-text-tertiary mt-1">
             {t("memberSince", { date: memberSinceDate })}
           </p>
+          {user && user.id !== id.toLowerCase() && <ReportLink locale={locale} type="profile" id={id} />}
         </div>
       </div>
 

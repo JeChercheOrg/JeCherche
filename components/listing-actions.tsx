@@ -10,9 +10,11 @@ import { useToast } from "@/components/toast";
 export function ListingActions({
   locale,
   listingId,
+  canAcceptPrice,
 }: {
   locale: string;
   listingId: string;
+  canAcceptPrice: boolean;
 }) {
   const t = useTranslations("Responses");
   const router = useRouter();
@@ -22,6 +24,7 @@ export function ListingActions({
   const [error, setError] = useState<string | null>(null);
 
   async function handleAccept() {
+    if (!canAcceptPrice) return;
     if (!confirming) {
       setConfirming(true);
       return;
@@ -54,7 +57,7 @@ export function ListingActions({
 
   return (
     <div className="space-y-2">
-      {confirming ? (
+      {canAcceptPrice && confirming ? (
         <>
           <p className="text-sm text-text-secondary">{t("confirmSellMessage")}</p>
           <Button onClick={handleAccept} disabled={loading} fullWidth>
@@ -70,9 +73,11 @@ export function ListingActions({
         </>
       ) : (
         <>
-          <Button onClick={handleAccept} fullWidth>
-            {t("sellNow")}
-          </Button>
+          {canAcceptPrice && (
+            <Button onClick={handleAccept} fullWidth>
+              {t("sellNow")}
+            </Button>
+          )}
           <Button variant="secondary" onClick={handleMakeOffer} fullWidth>
             {t("makeOfferButton")}
           </Button>

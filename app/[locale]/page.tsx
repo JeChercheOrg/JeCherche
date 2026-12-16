@@ -1,13 +1,15 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { fetchListingCards, getListingCatalog } from "@/lib/listing-catalog";
 import { createClient } from "@/utils/supabase/server";
 import { getTranslations, getFormatter, setRequestLocale } from "next-intl/server";
 import { HeroSection } from "@/components/hero-section";
+import { BuyerSellerHero, BuyerSellerPaths, HomeBenefitsAndFaq } from "@/components/home/home-conversion";
 import { ListingCard } from "@/components/listing-card";
 import { JsonLd } from "@/components/json-ld";
 import { ArrowRight, Search, MessageSquare, CheckCircle } from "lucide-react";
 import { SITE_URL, SITE_NAME } from "@/lib/constants";
-import { routing } from "@/i18n/routing";
+import { localizedUrls } from "@/lib/localized-seo";
 import { getFavoriteIds } from "@/app/actions/favorites";
 
 export async function generateMetadata({
@@ -22,9 +24,7 @@ export async function generateMetadata({
     description: t("homeDescription"),
     alternates: {
       canonical: `${SITE_URL}/${locale}`,
-      languages: Object.fromEntries(
-        routing.locales.map((l) => [l, `${SITE_URL}/${l}`])
-      ),
+      languages: localizedUrls(() => ""),
     },
     openGraph: {
       title: t("homeTitle"),
@@ -50,12 +50,9 @@ export default async function Home({
   const format = await getFormatter();
   const supabase = await createClient();
 
-  const { data: listings } = await supabase
-    .from("listings")
-    .select("*, categories(name, name_fr, name_es, name_de), listing_images(storage_path, position), responses(count)")
-    .eq("status", "active")
-    .order("created_at", { ascending: false })
-    .limit(6);
+  const catalog = await getListingCatalog();
+  const listings = await fetchListingCards(supabase,
+    catalog?.publicRows.slice(0, 6).map((row) => row.id) ?? []);
 
   const {
     data: { user },
@@ -63,6 +60,11 @@ export default async function Home({
 
   const listingIds = listings?.map((l) => l.id) ?? [];
   const favoritedIds = user ? await getFavoriteIds(listingIds) : [];
+  const isFrenchHome = locale === "fr";
+  const publicationHref = `/${locale}/listings/create`;
+  const publishHref = user
+    ? publicationHref
+    : `/${locale}/login?redirectTo=${encodeURIComponent(publicationHref)}`;
 
   const formatPrice = (price: number) =>
     format.number(price / 100, { style: "currency", currency: "EUR" });
@@ -93,15 +95,19 @@ export default async function Home({
         }}
       />
 
-      <HeroSection
-        locale={locale}
-        translations={{
-          title: t("heroTitle"),
-          subtitle: t("heroSubtitle"),
-          cta: t("heroCta"),
-          viewAll: t("viewAll"),
-        }}
-      />
+      {isFrenchHome ? (
+        <BuyerSellerHero locale={locale} authenticated={!!user} publishHref={publishHref} />
+      ) : (
+        <HeroSection
+          locale={locale}
+          translations={{
+            title: t("heroTitle"),
+            subtitle: t("heroSubtitle"),
+            cta: t("heroCta"),
+            viewAll: t("viewAll"),
+          }}
+        />
+      )}
 
       <div className="mx-auto max-w-7xl px-4 py-6">
         <section aria-labelledby="how-it-works">
@@ -112,7 +118,7 @@ export default async function Home({
             {steps.map((step, index) => (
               <div key={index} className="text-center p-4">
                 <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-                  <step.icon className="h-6 w-6 text-primary" />
+                  <step.icon className={`h-6 w-6 ${isFrenchHome ? "text-text-primary" : "text-primary"}`} aria-hidden />
                 </div>
                 <h3 className="font-medium text-text-primary mb-1">{step.title}</h3>
                 <p className="text-sm text-text-secondary">{step.description}</p>
@@ -121,6 +127,8 @@ export default async function Home({
           </div>
         </section>
 
+        {isFrenchHome && <BuyerSellerPaths locale={locale} publishHref={publishHref} />}
+
         <section aria-labelledby="latest-listings">
           <div className="flex items-center justify-between mb-4">
             <h2 id="latest-listings" className="text-lg font-semibold text-text-primary">
@@ -128,7 +136,7 @@ export default async function Home({
             </h2>
             <Link
               href={`/${locale}/listings`}
-              className="inline-flex items-center gap-1 text-sm font-medium text-primary-text hover:underline"
+              className={`inline-flex items-center gap-1 text-sm font-medium hover:underline ${isFrenchHome ? "text-text-primary underline" : "text-primary-text"}`}
             >
               {t("viewAll")}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -156,6 +164,8 @@ export default async function Home({
             </div>
           )}
         </section>
+
+        {isFrenchHome && <HomeBenefitsAndFaq locale={locale} publishHref={publishHref} />}
       </div>
     </>
   );

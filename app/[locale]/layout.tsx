@@ -49,12 +49,6 @@ export async function generateMetadata({
       template: `%s — ${SITE_NAME}`,
     },
     description: t("description"),
-    alternates: {
-      canonical: `${SITE_URL}/${locale}`,
-      languages: Object.fromEntries(
-        routing.locales.map((l) => [l, `${SITE_URL}/${l}`])
-      ),
-    },
     openGraph: {
       siteName: SITE_NAME,
       locale,

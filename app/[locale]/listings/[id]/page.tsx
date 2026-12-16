@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { getTranslations, getFormatter, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, MapPin, Truck, CheckCircle, Pencil, Trash2, Shield } from "lucide-react";
+import { MapPin, Truck, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ImageGallery } from "@/components/image-gallery";
 import { UserAvatar } from "@/components/user-avatar";
@@ -11,11 +12,39 @@ import { ResponseForm } from "@/components/response-form";
 import { ResponseCard } from "@/components/response-card";
 import { ListingActions } from "@/components/listing-actions";
 import { ListingModerateActions } from "@/components/listing-moderate-actions";
+import { ListingShare } from "@/components/listing-share";
+import { ReportLink } from "@/components/report-link";
 import { FavoriteButton } from "@/components/favorite-button";
 import { JsonLd } from "@/components/json-ld";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SITE_URL } from "@/lib/constants";
-import { routing } from "@/i18n/routing";
+import { getListingCatalog } from "@/lib/listing-catalog";
+import { isProhibitedListing, isPublicListingStatus } from "@/lib/listing-policy";
+import { CITY_SEGMENT, getCategorySlug, getLocalizedCategoryName, slugify } from "@/lib/hubs";
+import { localizedUrls } from "@/lib/localized-seo";
+
+const getListingDetail = cache(async (id: string) => {
+  const supabase = await createClient();
+  const [{ data: listing }, { data: { user } }] = await Promise.all([
+    supabase.from("listings")
+      .select("*, categories(id, name, name_fr, name_es, name_de), listing_images(storage_path, position)")
+      .eq("id", id)
+      .single(),
+    supabase.auth.getUser(),
+  ]);
+
+  if (!listing) return null;
+  const isOwner = user?.id === listing.user_id;
+  const isAdmin = user?.app_metadata?.role === "admin";
+  if (!isOwner && !isAdmin &&
+      (!isPublicListingStatus(listing.status) || isProhibitedListing(listing))) return null;
+
+  const catalog = await getListingCatalog();
+  const isPublicDetail = catalog?.isPublicDetail(listing) ?? false;
+  if (!isPublicDetail && !isOwner && !isAdmin) return null;
+  const indexable = catalog?.isDiscoverable(listing) ?? false;
+  return { listing, user, isOwner, isAdmin, isPublicDetail, indexable, catalog };
+});
 
 export async function generateMetadata({
   params,
@@ -23,57 +52,40 @@ export async function generateMetadata({
   params: Promise<{ locale: string; id: string }>;
 }): Promise<Metadata> {
   const { locale, id } = await params;
-  const supabase = await createClient();
+  const detail = await getListingDetail(id);
+  if (!detail) notFound();
+  if (!detail.indexable) {
+    return { robots: { index: false, follow: true }, alternates: null, openGraph: null, twitter: null };
+  }
+
+  const { listing } = detail;
   const t = await getTranslations({ locale, namespace: "SEO" });
-
-  const { data: listing } = await supabase
-    .from("listings")
-    .select("title, description, price, listing_images(storage_path, position)")
-    .eq("id", id)
-    .single();
-
-  if (!listing) return { title: "Not found" };
-
   const description = t("listingDetailDescription", {
     title: listing.title,
     price: `${(listing.price / 100).toFixed(0)}€`,
     description: (listing.description || "").slice(0, 120),
   });
 
-  const firstImage = listing.listing_images?.sort(
-    (a: { position: number }, b: { position: number }) => a.position - b.position
-  )[0];
-  const ogImage = firstImage
-    ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/listing-images/${firstImage.storage_path}`
-    : undefined;
-
   return {
     title: listing.title,
     description,
+    robots: { index: true, follow: true },
     alternates: {
       canonical: `${SITE_URL}/${locale}/listings/${id}`,
-      languages: Object.fromEntries(
-        routing.locales.map((l) => [l, `${SITE_URL}/${l}/listings/${id}`])
-      ),
+      languages: localizedUrls(() => `/listings/${id}`),
     },
     openGraph: {
       title: listing.title,
       description,
       url: `${SITE_URL}/${locale}/listings/${id}`,
       type: "article",
-      ...(ogImage && { images: [{ url: ogImage }] }),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: listing.title,
+      description,
     },
   };
-}
-
-function getCategoryName(
-  category: { name: string; name_fr: string | null; name_es: string | null; name_de: string | null },
-  locale: string
-): string {
-  if (locale === "fr" && category.name_fr) return category.name_fr;
-  if (locale === "es" && category.name_es) return category.name_es;
-  if (locale === "de" && category.name_de) return category.name_de;
-  return category.name;
 }
 
 export default async function ListingDetailPage({
@@ -87,18 +99,20 @@ export default async function ListingDetailPage({
   const t = await getTranslations("ListingDetail");
   const tR = await getTranslations("Responses");
   const tMy = await getTranslations("MyListings");
+  const tHub = await getTranslations("Hub");
   const format = await getFormatter();
   const supabase = await createClient();
 
-  const { data: listing } = await supabase
-    .from("listings")
-    .select("*, categories(name, name_fr, name_es, name_de), listing_images(storage_path, position)")
-    .eq("id", id)
-    .single();
-
-  if (!listing) {
-    notFound();
-  }
+  const detail = await getListingDetail(id);
+  if (!detail) notFound();
+  const { listing, user, isOwner, isAdmin, isPublicDetail, indexable, catalog } = detail;
+  const category = listing.categories as Parameters<typeof getCategorySlug>[0] | null;
+  const categorySlug = category && getCategorySlug(category, locale);
+  const citySlug = listing.city && slugify(listing.city);
+  const related = catalog?.publicRows.filter((row) =>
+    row.category_id === listing.category_id && row.id !== id
+  ).slice(0, 3) ?? [];
+  const hasCityHub = citySlug && catalog?.publicRows.some((row) => row.city && slugify(row.city) === citySlug);
 
   const { data: author } = await supabase
     .from("profiles")
@@ -114,18 +128,12 @@ export default async function ListingDetailPage({
   const images = listing.listing_images || [];
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const { data: responses } = await supabase
     .from("responses")
     .select("*, profiles:responses_user_id_profiles_fkey(display_name, avatar_path), response_images(storage_path, position)")
     .eq("listing_id", id)
     .order("price", { ascending: true });
 
-  const isOwner = user?.id === listing.user_id;
-  const isAdmin = user?.app_metadata?.role === "admin";
   const canModerate = isOwner || isAdmin;
 
   let isFavorited = false;
@@ -150,7 +158,7 @@ export default async function ListingDetailPage({
     hasResponded = !!existingResponse;
   }
 
-  const canRespond = !!user && !isOwner && !isAdmin && !hasResponded && listing.status !== "found";
+  const canRespond = !!user && !isOwner && !isAdmin && !hasResponded && indexable;
 
   const responseTranslations = {
     yourOffer: tR("yourOffer"),
@@ -172,27 +180,15 @@ export default async function ListingDetailPage({
 
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-4 py-4 sm:py-6">
-      <JsonLd
+      {indexable && <JsonLd
         data={{
           "@context": "https://schema.org",
-          "@type": "WantAction",
+          "@type": "WebPage",
           name: listing.title,
           description: listing.description || undefined,
-          agent: { "@type": "Person", name: authorName },
-          object: {
-            "@type": "Product",
-            name: listing.title,
-            offers: {
-              "@type": "Demand",
-              priceCurrency: "EUR",
-              price: (listing.price / 100).toFixed(2),
-            },
-          },
-          ...(listing.city && {
-            location: { "@type": "Place", address: listing.city },
-          }),
+          about: { "@type": "Thing", name: listing.title },
         }}
-      />
+      />}
 
       <Breadcrumbs
         locale={locale}
@@ -264,9 +260,13 @@ export default async function ListingDetailPage({
         {/* Right column — sticky info card */}
         <div className="md:col-span-2">
           <div className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-4 md:sticky md:top-20">
-            {listing.categories && (
+            {category && (
               <Badge variant="secondary">
-                {getCategoryName(listing.categories, locale)}
+                {categorySlug && categorySlug !== CITY_SEGMENT && (indexable || related.length > 0) ? (
+                  <Link href={`/${locale}/recherche/${categorySlug}`}>
+                    {getLocalizedCategoryName(category, locale)}
+                  </Link>
+                ) : getLocalizedCategoryName(category, locale)}
               </Badge>
             )}
 
@@ -328,7 +328,9 @@ export default async function ListingDetailPage({
                 {listing.city && (
                   <span className="inline-flex items-center gap-1 text-sm text-text-secondary">
                     <MapPin className="h-3.5 w-3.5" />
-                    {listing.city} {listing.postal_code}
+                    {hasCityHub ? (
+                      <Link href={`/${locale}/recherche/villes/${citySlug}`}>{listing.city}</Link>
+                    ) : listing.city} {listing.postal_code}
                   </span>
                 )}
                 {listing.delivery_available && (
@@ -356,6 +358,11 @@ export default async function ListingDetailPage({
                 </p>
               )}
             </div>
+
+            {indexable && <ListingShare url={`${SITE_URL}/${locale}/listings/${id}`} />}
+            {user && !isOwner && isPublicDetail && (listing.status === "active" || listing.status === "found") && (
+              <ReportLink locale={locale} type="listing" id={id} />
+            )}
 
             <hr className="border-border" />
 
@@ -403,11 +410,11 @@ export default async function ListingDetailPage({
             {canRespond && (
               <>
                 <hr className="border-border" />
-                <ListingActions locale={locale} listingId={id} />
+                <ListingActions locale={locale} listingId={id} canAcceptPrice={listing.price > 0} />
               </>
             )}
 
-            {!user && listing.status !== "found" && (
+            {!user && indexable && (
               <>
                 <hr className="border-border" />
                 <Link
@@ -429,6 +436,18 @@ export default async function ListingDetailPage({
                     {tR("alreadyResponded")}
                   </p>
                 </div>
+                {related.length > 0 && (
+                  <section className="mt-8 space-y-3">
+                    <h2 className="text-lg font-semibold">{tHub("similarListings")}</h2>
+                    <ul className="space-y-2">
+                      {related.map((row) => (
+                        <li key={row.id}>
+                          <Link className="underline" href={`/${locale}/listings/${row.id}`}>{row.title}</Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </>
             )}
           </div>

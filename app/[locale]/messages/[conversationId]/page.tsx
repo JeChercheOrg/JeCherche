@@ -17,6 +17,10 @@ export default async function ConversationPage({
     redirect(`/${locale}/login`);
   }
 
+  if (result.error === "errorUnavailable") {
+    throw new Error("Could not load conversation");
+  }
+
   if (result.error || !result.conversation) {
     notFound();
   }

@@ -1,12 +1,28 @@
 import createIntlMiddleware from "next-intl/middleware";
 import { createServerClient } from "@supabase/ssr";
-import { type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
 
 const intlMiddleware = createIntlMiddleware(routing);
 
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/fr";
+    return NextResponse.redirect(url, 308);
+  }
+
+  const frenchOnlyPage = request.nextUrl.pathname.match(
+    /^\/(fr|en|es|de)\/(a-propos|contact|securite)\/?$/
+  );
+  if (frenchOnlyPage && frenchOnlyPage[1] !== "fr") {
+    const url = request.nextUrl.clone();
+    url.pathname = `/fr/${frenchOnlyPage[2]}`;
+    return NextResponse.redirect(url, 307);
+  }
+
   const intlResponse = intlMiddleware(request);
+  if (frenchOnlyPage) intlResponse.headers.delete("link");
 
   if (intlResponse.headers.get("location")) {
     return intlResponse;
@@ -39,6 +55,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

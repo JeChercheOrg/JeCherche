@@ -15,6 +15,7 @@ interface FooterProps {
 export function Footer({ locale, translations }: FooterProps) {
   const linkClass =
     "text-sm text-text-tertiary hover:text-text-primary transition-colors py-1";
+  const legalBase = locale === "fr" ? "/fr" : `/${locale}/legal`;
 
   return (
     <footer className="border-t border-border bg-surface">
@@ -29,17 +30,32 @@ export function Footer({ locale, translations }: FooterProps) {
           <Link href={`/${locale}/listings/create`} className={linkClass}>
             {translations.publish}
           </Link>
-          <Link href={`/${locale}/legal/mentions-legales`} className={linkClass}>
+          <Link href={`${legalBase}/mentions-legales`} className={linkClass}>
             {translations.legalNotice}
           </Link>
-          <Link href={`/${locale}/legal/confidentialite`} className={linkClass}>
+          <Link href={`${legalBase}/confidentialite`} className={linkClass}>
             {translations.privacy}
           </Link>
-          <Link href={`/${locale}/legal/cgu`} className={linkClass}>
+          <Link href={`${legalBase}/cgu`} className={linkClass}>
             {translations.terms}
           </Link>
-          <Link href={`/${locale}/legal/cookies`} className={linkClass}>
+          <Link href={`${legalBase}/cookies`} className={linkClass}>
             {translations.cookies}
+          </Link>
+          <Link href={`/${locale}/regles-de-publication`} className={linkClass} lang="fr">
+            Règles de publication
+          </Link>
+          <Link href="/fr/a-propos" className={linkClass} lang="fr">
+            À propos
+          </Link>
+          <Link href="/fr/contact" className={linkClass} lang="fr">
+            Contact
+          </Link>
+          <Link href="/fr/securite" className={linkClass} lang="fr">
+            Sécurité
+          </Link>
+          <Link href="/fr#faq" className={linkClass} lang="fr">
+            FAQ
           </Link>
         </nav>
       </div>

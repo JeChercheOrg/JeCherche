@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { FileQuestion } from "lucide-react";
+import { ErrorNavigation } from "@/components/error-navigation";
 
 export default function NotFound() {
   const t = useTranslations("Errors");
+  const search = useTranslations("Layout")("searchPlaceholder");
   const locale = useLocale();
 
   return (
@@ -15,12 +16,7 @@ export default function NotFound() {
         {t("notFoundTitle")}
       </h1>
       <p className="mt-2 text-sm text-text-secondary">{t("notFoundText")}</p>
-      <Link
-        href={`/${locale}`}
-        className="mt-6 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-text hover:bg-primary-hover transition-colors"
-      >
-        {t("backHome")}
-      </Link>
+      <ErrorNavigation locale={locale} backHome={t("backHome")} search={search} />
     </div>
   );
 }

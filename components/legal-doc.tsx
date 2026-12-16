@@ -1,26 +1,25 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SITE_NAME } from "@/lib/constants";
 
 export interface LegalSection {
+  id?: string;
   heading?: string;
-  paragraphs?: string[];
+  paragraphs?: ReactNode[];
   bullets?: string[];
 }
 
 interface LegalDocProps {
   locale: string;
   title: string;
-  updated: string;
   intro?: string;
   sections: LegalSection[];
 }
 
-// Legal content is authored in French only (the pages describe a French entity
-// and are governed by French law); it is rendered on every locale route.
-export function LegalDoc({ locale, title, updated, intro, sections }: LegalDocProps) {
+export function LegalDoc({ locale, title, intro, sections }: LegalDocProps) {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
+    <article lang="fr" className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
       <Link
         href={`/${locale}`}
         className="inline-flex items-center gap-1.5 text-sm text-text-tertiary hover:text-text-primary transition-colors"
@@ -30,7 +29,9 @@ export function LegalDoc({ locale, title, updated, intro, sections }: LegalDocPr
       </Link>
 
       <h1 className="mt-6 text-2xl font-bold text-text-primary">{title}</h1>
-      <p className="mt-1 text-sm text-text-tertiary">{updated}</p>
+      <p className="mt-1 text-sm text-text-tertiary">
+        Version de travail, à valider avant publication.
+      </p>
 
       {intro && (
         <p className="mt-6 text-sm leading-relaxed text-text-secondary">{intro}</p>
@@ -38,7 +39,7 @@ export function LegalDoc({ locale, title, updated, intro, sections }: LegalDocPr
 
       <div className="mt-8 space-y-8">
         {sections.map((section, i) => (
-          <section key={i}>
+          <section key={i} id={section.id}>
             {section.heading && (
               <h2 className="mb-3 text-lg font-semibold text-text-primary">
                 {section.heading}
@@ -47,7 +48,7 @@ export function LegalDoc({ locale, title, updated, intro, sections }: LegalDocPr
             {section.paragraphs?.map((paragraph, j) => (
               <p
                 key={j}
-                className="mb-3 text-sm leading-relaxed text-text-secondary"
+                className="mb-3 break-words text-sm leading-relaxed text-text-secondary [&_a]:underline [&_a]:underline-offset-2"
               >
                 {paragraph}
               </p>
@@ -62,6 +63,6 @@ export function LegalDoc({ locale, title, updated, intro, sections }: LegalDocPr
           </section>
         ))}
       </div>
-    </div>
+    </article>
   );
 }

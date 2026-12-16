@@ -4,7 +4,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { createClient } from "@/utils/supabase/server";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SITE_URL } from "@/lib/constants";
-import { routing } from "@/i18n/routing";
+import { localizedUrls } from "@/lib/localized-seo";
 import {
   fetchCategories,
   getCityHubs,
@@ -28,9 +28,7 @@ export async function generateMetadata({
     description,
     alternates: {
       canonical: `${SITE_URL}/${locale}/recherche`,
-      languages: Object.fromEntries(
-        routing.locales.map((l) => [l, `${SITE_URL}/${l}/recherche`])
-      ),
+      languages: localizedUrls(() => "/recherche"),
     },
     openGraph: {
       title,
@@ -53,7 +51,7 @@ export default async function SearchHubIndexPage({
   const supabase = await createClient();
 
   const categories = await fetchCategories(supabase);
-  const cities = (await getCityHubs(supabase)).slice(0, 30);
+  const cities = (await getCityHubs()).slice(0, 30);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">

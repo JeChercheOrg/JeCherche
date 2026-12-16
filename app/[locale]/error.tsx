@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle } from "lucide-react";
+import { ErrorNavigation } from "@/components/error-navigation";
 
 export default function Error({
   error,
@@ -12,9 +13,11 @@ export default function Error({
   unstable_retry: () => void;
 }) {
   const t = useTranslations("Errors");
+  const search = useTranslations("Layout")("searchPlaceholder");
+  const locale = useLocale();
 
   useEffect(() => {
-    console.error(error);
+    console.error("Unexpected localized page error");
   }, [error]);
 
   return (
@@ -30,6 +33,7 @@ export default function Error({
       >
         {t("retry")}
       </button>
+      <ErrorNavigation locale={locale} backHome={t("backHome")} search={search} />
     </div>
   );
 }

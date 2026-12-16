@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { signup, checkDisplayName } from "@/app/actions/auth";
 import Link from "next/link";
@@ -8,39 +8,42 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { CheckCircle, XCircle, Loader2, Eye, EyeOff } from "lucide-react";
+import { track } from "@vercel/analytics";
 
 export default function SignupForm({ locale }: { locale: string }) {
   const t = useTranslations("Auth");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const [nameStatus, setNameStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
-  const debounceRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     const trimmed = displayName.trim();
-    if (trimmed.length < 2) {
-      setNameStatus("idle");
-      return;
-    }
+    if (trimmed.length < 2) return;
 
-    setNameStatus("checking");
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    debounceRef.current = setTimeout(async () => {
+    let active = true;
+    const timer = setTimeout(async () => {
       const result = await checkDisplayName(trimmed);
-      setNameStatus(result.available ? "available" : "taken");
+      if (active) setNameStatus(result.available ? "available" : "taken");
     }, 500);
 
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      active = false;
+      clearTimeout(timer);
     };
   }, [displayName]);
+
+  function handleDisplayNameChange(value: string) {
+    if (value === displayName) return;
+    setDisplayName(value);
+    setNameStatus(value.trim().length < 2 ? "idle" : "checking");
+  }
 
   function generatePassword() {
     const chars =
@@ -56,11 +59,20 @@ export default function SignupForm({ locale }: { locale: string }) {
     setLoading(true);
     setError(null);
 
-    const result = await signup(locale, email, password, displayName, window.location.origin);
+    const result = await signup(
+      locale,
+      email,
+      password,
+      displayName,
+      window.location.origin,
+      acceptedTerms
+    );
 
     if (result.error) {
       if (result.error === "displayNameTaken") {
         setError(t("displayNameTaken"));
+      } else if (result.error === "termsRequired") {
+        setError(t("termsRequired"));
       } else {
         setError(t("errorGeneric"));
       }
@@ -68,6 +80,7 @@ export default function SignupForm({ locale }: { locale: string }) {
       return;
     }
 
+    track("signup_requested");
     setSuccess(true);
     setLoading(false);
   }
@@ -112,7 +125,7 @@ export default function SignupForm({ locale }: { locale: string }) {
           type="text"
           required
           value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
+          onChange={(e) => handleDisplayNameChange(e.target.value)}
           placeholder={t("displayNamePlaceholder")}
           autoComplete="name"
         />
@@ -185,6 +198,30 @@ export default function SignupForm({ locale }: { locale: string }) {
           {t("generatePassword")}
         </button>
       </div>
+
+      <label className="flex items-start gap-2 text-sm text-text-secondary">
+        <input
+          type="checkbox"
+          required
+          checked={acceptedTerms}
+          onChange={(event) => setAcceptedTerms(event.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          {t.rich("signupLegal", {
+            terms: (chunks) => (
+              <Link href={`/${locale}/legal/cgu`} className="text-primary-text underline">
+                {chunks}
+              </Link>
+            ),
+            privacy: (chunks) => (
+              <Link href={`/${locale}/legal/confidentialite`} className="text-primary-text underline">
+                {chunks}
+              </Link>
+            ),
+          })}
+        </span>
+      </label>
 
       <Button type="submit" disabled={loading || nameStatus === "taken"} fullWidth size="lg">
         {t("signupSubmit")}

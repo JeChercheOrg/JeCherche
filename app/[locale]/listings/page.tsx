@@ -11,19 +11,23 @@ import { Pagination } from "@/components/pagination";
 import { JsonLd } from "@/components/json-ld";
 import { X } from "lucide-react";
 import { SITE_URL } from "@/lib/constants";
-import { routing } from "@/i18n/routing";
 import { getFavoriteIds } from "@/app/actions/favorites";
 import { getCategorySlug, getLocalizedCategoryName } from "@/lib/hubs";
+import { fetchListingCards, getListingCatalog } from "@/lib/listing-catalog";
+import { LISTING_FILTER_KEYS, localizedUrls } from "@/lib/localized-seo";
 
 export async function generateMetadata({
   params,
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const { q, page } = await searchParams;
+  const query = await searchParams;
+  const q = typeof query.q === "string" ? query.q : undefined;
+  const page = typeof query.page === "string" ? query.page : undefined;
+  const filtered = LISTING_FILTER_KEYS.some((key) => key in query);
   const t = await getTranslations({ locale, namespace: "SEO" });
   const tL = await getTranslations({ locale, namespace: "Listings" });
 
@@ -38,10 +42,9 @@ export async function generateMetadata({
     description,
     alternates: {
       canonical: `${SITE_URL}/${locale}/listings${pageSuffix}`,
-      languages: Object.fromEntries(
-        routing.locales.map((l) => [l, `${SITE_URL}/${l}/listings${pageSuffix}`])
-      ),
+      ...(filtered ? {} : { languages: localizedUrls(() => `/listings${pageSuffix}`) }),
     },
+    robots: filtered ? { index: false, follow: true } : undefined,
     openGraph: {
       title,
       description,
@@ -93,7 +96,7 @@ export default async function ListingsPage({
 
   let query = supabase
     .from("listings")
-    .select("*, categories(name, name_fr, name_es, name_de), listing_images(storage_path, position), responses(count)", { count: "exact" })
+    .select("id")
     .order(orderColumn, { ascending: orderAscending })
     .order("id", { ascending: true });
 
@@ -143,9 +146,24 @@ export default async function ListingsPage({
     query = query.eq("delivery_available", true);
   }
 
+  const catalog = await getListingCatalog();
+  const eligible = new Set((show_found === "true"
+    ? catalog?.rows.filter((row) => catalog.isDiscoverable(row, true))
+    : catalog?.publicRows
+  )?.map((row) => row.id));
+  const matchingIds: string[] = [];
+  if (eligible.size) {
+    const batchSize = 500;
+    let offset = 0;
+    while (true) {
+      const { data, error } = await query.range(offset, offset + batchSize - 1);
+      if (error || !data?.length) break;
+      matchingIds.push(...data.filter(({ id }) => eligible.has(id)).map(({ id }) => id));
+      offset += data.length;
+    }
+  }
   const from = (currentPage - 1) * PAGE_SIZE;
-  const to = from + PAGE_SIZE - 1;
-  const { data: listings, count: totalCount } = await query.range(from, to);
+  const listings = await fetchListingCards(supabase, matchingIds.slice(from, from + PAGE_SIZE), show_found === "true");
 
   const {
     data: { user },
@@ -166,7 +184,7 @@ export default async function ListingsPage({
     format.dateTime(date, { day: "numeric", month: "short" });
 
   const hasFilters = searchQuery.length > 0 || !!category || priceMin !== null || priceMax !== null || !!city || delivery === "true" || !!radius || show_found === "true";
-  const count = totalCount ?? 0;
+  const count = matchingIds.length;
   const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
   return (

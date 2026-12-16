@@ -280,61 +280,6 @@ export default function AccountForm({
         </Button>
       </form>
 
-      {/* Password section */}
-      <form
-        onSubmit={handlePasswordSubmit}
-        className="rounded-xl border border-border bg-surface p-6 space-y-5"
-      >
-        <h2 className="text-lg font-semibold text-text-primary">
-          {t("passwordSection")}
-        </h2>
-
-        <Input
-          label={t("currentPassword")}
-          id="current_password"
-          type="password"
-          required
-          value={currentPwd}
-          onChange={(e) => setCurrentPwd(e.target.value)}
-        />
-
-        <Input
-          label={t("newPassword")}
-          id="new_password"
-          type="password"
-          required
-          value={newPwd}
-          onChange={(e) => setNewPwd(e.target.value)}
-        />
-
-        <Input
-          label={t("confirmPassword")}
-          id="confirm_password"
-          type="password"
-          required
-          value={confirmPwd}
-          onChange={(e) => setConfirmPwd(e.target.value)}
-        />
-
-        {pwdError && <p className="text-sm text-error">{pwdError}</p>}
-
-        <div className="flex items-center gap-3">
-          <Button
-            type="submit"
-            disabled={pwdLoading || !currentPwd || !newPwd || !confirmPwd}
-            size="sm"
-          >
-            {pwdLoading ? t("saving") : t("save")}
-          </Button>
-          {pwdSuccess && (
-            <span className="inline-flex items-center gap-1 text-sm text-green-600">
-              <Check className="h-4 w-4" />
-              {t("saved")}
-            </span>
-          )}
-        </div>
-      </form>
-
       {/* Logout */}
       <div className="rounded-xl border border-border bg-surface p-6">
         <form action={logout.bind(null, locale)}>
@@ -362,6 +307,60 @@ export default function AccountForm({
 
         {dangerOpen && (
           <>
+            <form
+              onSubmit={handlePasswordSubmit}
+              className="space-y-5 border-b border-error/20 pb-5"
+            >
+              <h3 className="text-lg font-semibold text-text-primary">
+                {t("passwordSection")}
+              </h3>
+
+              <Input
+                label={t("currentPassword")}
+                id="current_password"
+                type="password"
+                required
+                value={currentPwd}
+                onChange={(e) => setCurrentPwd(e.target.value)}
+              />
+
+              <Input
+                label={t("newPassword")}
+                id="new_password"
+                type="password"
+                required
+                value={newPwd}
+                onChange={(e) => setNewPwd(e.target.value)}
+              />
+
+              <Input
+                label={t("confirmPassword")}
+                id="confirm_password"
+                type="password"
+                required
+                value={confirmPwd}
+                onChange={(e) => setConfirmPwd(e.target.value)}
+              />
+
+              {pwdError && <p className="text-sm text-error">{pwdError}</p>}
+
+              <div className="flex items-center gap-3">
+                <Button
+                  type="submit"
+                  disabled={pwdLoading || !currentPwd || !newPwd || !confirmPwd}
+                  size="sm"
+                >
+                  {pwdLoading ? t("saving") : t("save")}
+                </Button>
+                {pwdSuccess && (
+                  <span className="inline-flex items-center gap-1 text-sm text-green-600">
+                    <Check className="h-4 w-4" />
+                    {t("saved")}
+                  </span>
+                )}
+              </div>
+            </form>
+
             {deleteConfirming ? (
               <div className="space-y-3">
                 <p className="text-sm text-text-secondary">

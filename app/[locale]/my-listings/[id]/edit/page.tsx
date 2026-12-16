@@ -38,7 +38,7 @@ export default async function EditListingPage({
   const { data: listing } = await supabase
     .from("listings")
     .select(
-      "id, title, description, price, category_id, user_id, listing_images(id, storage_path, position)"
+      "id, title, description, price, category_id, user_id, city, postal_code, latitude, longitude, delivery_available, listing_images(id, storage_path, position)"
     )
     .eq("id", id)
     .single();

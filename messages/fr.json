@@ -1,11 +1,117 @@
 {
   "HomePage": {
-    "title": "Dernières annonces",
-    "noListings": "Aucune annonce pour le moment.",
-    "heroTitle": "Dites ce que vous cherchez",
-    "heroSubtitle": "Publiez votre demande, les vendeurs viendront à vous.",
+    "title": "Demandes récentes",
+    "noListings": "Aucune demande publiée pour le moment.",
+    "heroTitle": "Dites ce que vous cherchez, les vendeurs viennent à vous",
+    "heroSubtitle": "Décrivez ce que vous voulez acheter : les vendeurs qui l’ont peuvent répondre à votre demande avec une offre.",
     "heroCta": "Publier une demande",
-    "viewAll": "Voir toutes les annonces"
+    "viewAll": "Voir toutes les demandes"
+  },
+  "HomeConversion": {
+    "browse": "Voir les demandes",
+    "pathsLabel": "Parcours acheteur et vendeur",
+    "buyerTitle": "Vous cherchez à acheter ?",
+    "buyerDescription": "Indiquez le produit, votre budget et vos critères. Si des vendeurs vous répondent, comparez leurs propositions au même endroit.",
+    "buyerCta": "Publier une demande",
+    "sellerTitle": "Vous vendez ?",
+    "sellerDescription": "Répondez aux demandes qui vous correspondent. Le budget, la localisation et les critères de l’acheteur vous aident à choisir à qui proposer votre produit.",
+    "sellerCta": "Découvrir le parcours vendeur",
+    "benefitsTitle": "Pourquoi utiliser VendsMoi ?",
+    "benefits": {
+      "budget": "Le budget de l’acheteur est visible dès le départ s’il a été renseigné.",
+      "comparison": "Les propositions reçues sur une demande se comparent au même endroit.",
+      "requests": "Vous publiez votre besoin une fois et les vendeurs intéressés peuvent y répondre."
+    },
+    "express": {
+      "title": "Préparez votre demande",
+      "resumeDraft": "Reprendre ma saisie",
+      "discardDraft": "Effacer ma saisie",
+      "subject": "Que cherchez-vous ?",
+      "budget": "Budget (€)",
+      "guestHint": "Budget facultatif. Gardez cet onglet ouvert : après avoir confirmé votre e-mail, revenez à cet accueil dans cet onglet et actualisez la page si nécessaire.",
+      "signedInHint": "Budget facultatif. Vous pourrez compléter la demande avant de la publier.",
+      "continue": "Continuer",
+      "signup": "S’inscrire et continuer",
+      "missingTitle": "Indiquez ce que vous cherchez.",
+      "storageError": "La saisie ne peut pas être enregistrée dans ce navigateur. Vous pouvez passer par « Publier une demande » pour remplir directement le formulaire.",
+      "existingDraft": "Un autre brouillon est déjà enregistré. La saisie express reste disponible ici. Terminez ou effacez l’autre brouillon avant de reprendre cette saisie.",
+      "openDraft": "Ouvrir mon brouillon"
+    },
+    "faqTitle": "Questions fréquentes",
+    "rulesLink": "Lire les règles de publication",
+    "reportLink": "Consulter la procédure de signalement",
+    "accountLink": "Ouvrir mon compte",
+    "faq": {
+      "model": {
+        "question": "Qu’est-ce que VendsMoi ?",
+        "answer": "C’est une place de marché qui part de la demande : l’acheteur décrit ce qu’il cherche, et les vendeurs lui proposent un produit et un prix."
+      },
+      "pricing": {
+        "question": "Est-ce gratuit ?",
+        "answer": "Les conditions tarifaires du service ne sont pas confirmées. Avant d’accepter une offre, vérifiez le prix total avec le vendeur, livraison éventuelle comprise."
+      },
+      "publish": {
+        "question": "Comment publier une demande ?",
+        "answer": "Créez un compte ou connectez-vous, puis décrivez le produit recherché et précisez votre catégorie et votre budget. Vous pouvez ajouter des photos pour illustrer votre recherche."
+      },
+      "offers": {
+        "question": "Comment les vendeurs me contactent-ils ?",
+        "answer": "Un vendeur connecté peut proposer une offre depuis votre demande. Les offres y sont visibles publiquement ; utilisez la messagerie de VendsMoi pour échanger en privé."
+      },
+      "privacy": {
+        "question": "Mes coordonnées sont-elles visibles par tous ?",
+        "answer": "Votre adresse e-mail de connexion et votre numéro de téléphone ne sont pas affichés sur la demande. N’ajoutez pas vos coordonnées personnelles dans une description, une offre ou une photo publique."
+      },
+      "safety": {
+        "question": "Comment acheter en sécurité ?",
+        "answer": "Vérifiez l’état du produit et, si possible, examinez-le avant de payer. Évitez les virements ou acomptes à des inconnus et choisissez un moyen de paiement avec protection de l’acheteur quand c’est possible. VendsMoi ne gère ni le paiement ni la livraison."
+      },
+      "noOffers": {
+        "question": "Que faire si je ne reçois pas d’offre ?",
+        "answer": "Il n’y a pas de garantie de réponse. Depuis « Mes annonces », vous pouvez préciser les modèles acceptés, l’état recherché, votre budget ou votre zone de recherche."
+      },
+      "rules": {
+        "question": "Quels objets sont interdits ?",
+        "answer": "Ne demandez ni ne proposez de produits illégaux, contrefaits ou dont la commercialisation est réglementée ou interdite. Consultez les règles avant de publier en cas de doute."
+      },
+      "report": {
+        "question": "Comment signaler une demande, une offre ou un compte suspect ?",
+        "answer": "Utilisez le contact indiqué dans les mentions légales. Joignez le lien vers la demande ou le profil et décrivez précisément ce qui vous paraît suspect, sans transmettre de données bancaires."
+      },
+      "delete": {
+        "question": "Comment supprimer ma demande ou mon compte ?",
+        "answer": "Connectez-vous et accédez à « Mes annonces » pour supprimer une demande. Pour supprimer votre compte, ouvrez « Mon compte » et utilisez l’option de suppression."
+      }
+    }
+  },
+  "SellersPage": {
+    "title": "Vendeurs : répondez aux demandes d’achat",
+    "intro": "Sur VendsMoi, l’acheteur publie d’abord ce qu’il cherche. Si vous avez un produit qui correspond, proposez une offre directement sur sa demande.",
+    "browse": "Parcourir les demandes",
+    "stepsTitle": "Comment proposer une offre ?",
+    "steps": {
+      "find": {
+        "title": "Repérez les demandes qui vous correspondent",
+        "description": "Recherchez un produit ou filtrez par catégorie, budget et ville. Ouvrez la demande pour vérifier les critères et les possibilités de remise ou d’envoi."
+      },
+      "offer": {
+        "title": "Proposez votre produit",
+        "description": "Connectez-vous ou créez un compte, puis ouvrez la demande et sélectionnez « Proposer une offre ». Indiquez votre prix, décrivez le produit et ajoutez des photos si elles sont utiles."
+      },
+      "followUp": {
+        "title": "Échangez avec l’acheteur",
+        "description": "Votre offre est visible sur la demande. Si l’acheteur donne suite, échangez en privé pour vous mettre d’accord sur le prix, le paiement et la remise ou la livraison."
+      }
+    },
+    "tipsTitle": "Conseils pour une offre utile",
+    "tips": {
+      "fit": "Répondez aux critères de la demande. Signalez clairement ce qui diffère, par exemple un autre modèle ou une autre capacité.",
+      "details": "Précisez l’état réel du produit, les défauts connus et les accessoires inclus. Si vous ajoutez des photos, utilisez celles du produit proposé.",
+      "price": "Annoncez un prix clair et indiquez si les éventuels frais d’envoi sont compris.",
+      "privacy": "Ne mettez pas vos coordonnées ni de données bancaires dans l’offre publique."
+    },
+    "transactionNote": "VendsMoi facilite la mise en relation. La réponse de l’acheteur n’est pas garantie, et le site ne gère ni le paiement ni la livraison.",
+    "faqLink": "Lire les questions fréquentes"
   },
   "Layout": {
     "title": "VendsMoi",
@@ -37,6 +143,8 @@
     "signupTitle": "Créer un compte",
     "loginSubmit": "Se connecter",
     "signupSubmit": "Créer mon compte",
+    "signupLegal": "J’accepte les <terms>conditions générales d’utilisation</terms> et la <privacy>politique de confidentialité</privacy>.",
+    "termsRequired": "Veuillez accepter les conditions générales et la politique de confidentialité.",
     "noAccount": "Pas encore de compte ?",
     "hasAccount": "Déjà un compte ?",
     "checkEmail": "Vérifiez votre boîte e-mail pour confirmer votre inscription.",
@@ -64,22 +172,41 @@
     "passwordTooShort": "Le mot de passe doit contenir au moins 6 caractères."
   },
   "CreateListing": {
+    "listingTitleTooShort": "Saisissez un titre d’au moins 8 caractères.",
+    "listingTitleTooLong": "Le titre ne doit pas dépasser 90 caractères.",
+    "listingDescriptionTooShort": "Saisissez une description d’au moins 30 caractères.",
+    "listingDescriptionTooLong": "La description ne doit pas dépasser 2 000 caractères.",
+    "listingCategoryInvalid": "Choisissez une catégorie existante.",
+    "listingProhibited": "Cette demande contient un contenu interdit et ne peut pas être publiée.",
+    "listingDuplicate": "Une demande avec le même titre et la même description existe déjà.",
     "pageTitle": "Publier une annonce",
     "title": "Titre",
-    "titlePlaceholder": "Je cherche…",
+    "titlePlaceholder": "Je cherche un vélo de ville taille M",
     "description": "Description",
-    "descriptionPlaceholder": "Je décris ce que je cherche…",
-    "price": "Prix",
+    "descriptionPlaceholder": "Je cherche un vélo de ville taille M avec garde-boue, pour des trajets quotidiens. Je peux venir le chercher à Lyon.",
+    "characterCount": "{count, number} caractères saisis ({min, number} à {max, number})",
+    "exampleLabel": "Voir un exemple de demande",
+    "previewLabel": "Aperçu de la demande",
+    "price": "Budget maximum (€)",
+    "budgetTbd": "À déterminer",
+    "budgetHelp": "Laissez ce champ vide si votre budget est à déterminer.",
+    "listingBudgetInvalid": "Saisissez un montant valide en euros (au maximum deux décimales) ou laissez le champ vide.",
     "category": "Catégorie",
-    "images": "Photos",
+    "images": "Photos (facultatives)",
     "selectCategory": "Choisir une catégorie",
     "addImages": "Ajouter des photos",
     "coverLabel": "Couverture",
+    "photoPreview": "Aperçu de la photo {number}",
+    "removePhoto": "Retirer la photo {number}",
+    "restorePhoto": "Rétablir",
     "maxImages": "5 photos maximum, 5 Mo par photo (JPG, PNG, WebP)",
     "submit": "Publier l'annonce",
     "submitting": "Publication en cours…",
     "errorAuth": "Vous devez être connecté pour publier.",
     "errorGeneric": "Une erreur est survenue. Veuillez réessayer.",
+    "errorFields": "Vérifiez les champs signalés ci-dessous.",
+    "listingPhotoSaveError": "Les photos n’ont pas pu être mises à jour. Le titre et le budget n’ont pas été modifiés.",
+    "listingEditPartialError": "Impossible de confirmer l’état de la demande. Rechargez la page pour vérifier les modifications avant de réessayer.",
     "fieldRequired": "Ce champ est requis.",
     "pricePositive": "Le prix doit être supérieur à 0.",
     "imageFormatError": "Format non supporté. Utilisez JPG, PNG ou WebP.",
@@ -87,6 +214,7 @@
     "imageLimitError": "Vous pouvez ajouter 5 photos maximum.",
     "city": "Ville",
     "cityPlaceholder": "Rechercher une ville…",
+    "cityHelp": "Pour préciser votre zone, choisissez une ville dans les suggestions.",
     "delivery": "Livraison",
     "deliveryLabel": "Livraison possible",
     "geolocate": "Me localiser",
@@ -99,7 +227,17 @@
     "clearForm": "Vider le formulaire",
     "clearConfirm": "Tout effacer ?",
     "clearYes": "Vider",
-    "clearCancel": "Annuler"
+    "clearCancel": "Annuler",
+    "publishedTitle": "Votre demande est publiée",
+    "viewPublished": "Voir la demande",
+    "notificationSettings": "Gérer les notifications",
+    "publishAnother": "Publier une autre demande"
+  },
+  "ListingShare": {
+    "label": "Partager cette demande",
+    "copy": "Copier le lien",
+    "copied": "Lien copié.",
+    "manual": "Lien à copier manuellement"
   },
   "ListingDetail": {
     "budget": "Budget",
@@ -117,6 +255,7 @@
     "priceTbd": "Prix à déterminer"
   },
   "MyListings": {
+    "listingReopenInvalid": "Impossible de réactiver cette demande : vérifiez sa validité et son contenu.",
     "pageTitle": "Mes annonces",
     "noListings": "Vous n'avez pas encore publié d'annonce.",
     "edit": "Modifier",
@@ -219,7 +358,8 @@
     "offerAccepted": "Offre acceptée.",
     "offerRejected": "Offre refusée.",
     "errorNotOwner": "Seul l'auteur de l'annonce peut effectuer cette action.",
-    "errorListingClosed": "Cette annonce a déjà été pourvue.",
+    "errorListingClosed": "Cette annonce n’accepte plus d’offres.",
+    "errorNoFixedBudget": "Le budget n’est pas défini. Proposez votre prix.",
     "deleteOffer": "Supprimer l'offre",
     "confirmDeleteOffer": "Supprimer cette offre ? La conversation et les messages liés seront aussi supprimés.",
     "cancelDelete": "Annuler",
@@ -308,6 +448,7 @@
     "categoryCityHubDescription": "Qui recherche des {category} à {city} ? Consultez les demandes et vendez gratuitement sur VendsMoi, sans commission."
   },
   "Hub": {
+    "similarListings": "Demandes similaires",
     "breadcrumbSearch": "Recherche",
     "sellerBoxTitle": "Vous êtes vendeur ?",
     "sellerBoxCta": "S'inscrire gratuitement",
@@ -348,10 +489,10 @@
     "title": "Comment ça marche",
     "step1Title": "Publiez votre demande",
     "step1Description": "Décrivez ce que vous cherchez, fixez votre budget et ajoutez des photos si nécessaire.",
-    "step2Title": "Recevez des offres",
-    "step2Description": "Les vendeurs voient votre demande et vous proposent leurs produits avec un prix.",
-    "step3Title": "Choisissez la meilleure offre",
-    "step3Description": "Comparez les offres, échangez avec les vendeurs et finalisez votre achat."
+    "step2Title": "Les vendeurs peuvent vous répondre",
+    "step2Description": "Les vendeurs intéressés peuvent proposer leur produit et leur prix sur votre demande.",
+    "step3Title": "Comparez les propositions",
+    "step3Description": "Si une offre vous intéresse, échangez avec le vendeur pour décider de la suite."
   },
   "Favorites": {
     "favorites": "Favoris",

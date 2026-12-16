@@ -54,8 +54,13 @@ export async function signup(
   email: string,
   password: string,
   displayName: string,
-  origin: string
+  origin: string,
+  acceptedTerms: boolean
 ) {
+  if (acceptedTerms !== true) {
+    return { error: "termsRequired" };
+  }
+
   const supabase = await createClient();
 
   const trimmedName = displayName.trim();
@@ -73,7 +78,7 @@ export async function signup(
     return { error: "displayNameTaken" };
   }
 
-  const { data, error } = await supabase.auth.signUp({
+  const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {

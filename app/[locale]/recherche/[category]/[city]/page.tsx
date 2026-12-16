@@ -4,17 +4,17 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { createClient } from "@/utils/supabase/server";
 import { HubView, type HubLinkSection } from "@/components/hub-view";
 import { SITE_URL } from "@/lib/constants";
-import { routing } from "@/i18n/routing";
+import { localizedUrls, pageSuffix, parseHubPage } from "@/lib/localized-seo";
 import {
   HUB_PAGE_SIZE,
   CITY_SEGMENT,
-  type HubLocale,
+  CATEGORY_CITY_MIN_LISTINGS,
   fetchCategories,
   resolveCategoryBySlug,
   resolveCityBySlug,
   getCityHubs,
   getCategorySlug,
-  getCategorySlugsByLocale,
+  getHubRows,
   getLocalizedCategoryName,
   queryHubListings,
   getCategoryCityHubs,
@@ -25,8 +25,10 @@ type Search = Promise<{ page?: string }>;
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Params;
+  searchParams: Search;
 }): Promise<Metadata> {
   const { locale, category: categorySlug, city: citySlug } = await params;
   if (categorySlug === CITY_SEGMENT) return {};
@@ -34,13 +36,16 @@ export async function generateMetadata({
   const supabase = await createClient();
   const [category, city] = await Promise.all([
     resolveCategoryBySlug(supabase, categorySlug, locale),
-    resolveCityBySlug(supabase, citySlug),
+    resolveCityBySlug(citySlug),
   ]);
   if (!category || !city) return {};
 
   const t = await getTranslations({ locale, namespace: "SEO" });
   const name = getLocalizedCategoryName(category, locale);
-  const slugs = getCategorySlugsByLocale(category);
+  const page = parseHubPage((await searchParams).page);
+  const suffix = pageSuffix(page);
+  const rows = await getHubRows({ categoryId: category.id, citySlug });
+  const indexable = rows.length >= CATEGORY_CITY_MIN_LISTINGS && rows.length > (page - 1) * HUB_PAGE_SIZE;
 
   const title = t("categoryCityHubTitle", { category: name, city: city.name });
   const description = t("categoryCityHubDescription", {
@@ -52,20 +57,16 @@ export async function generateMetadata({
     title,
     description,
     alternates: {
-      canonical: `${SITE_URL}/${locale}/recherche/${categorySlug}/${citySlug}`,
-      languages: Object.fromEntries(
-        routing.locales.map((l) => [
-          l,
-          `${SITE_URL}/${l}/recherche/${slugs[l as HubLocale]}/${citySlug}`,
-        ])
-      ),
+      canonical: `${SITE_URL}/${locale}/recherche/${categorySlug}/${citySlug}${suffix}`,
+      ...(indexable && { languages: localizedUrls((l) => `/recherche/${getCategorySlug(category, l)}/${citySlug}${suffix}`) }),
     },
     openGraph: {
       title,
       description,
-      url: `${SITE_URL}/${locale}/recherche/${categorySlug}/${citySlug}`,
+      url: `${SITE_URL}/${locale}/recherche/${categorySlug}/${citySlug}${suffix}`,
       type: "website",
     },
+    robots: indexable ? undefined : { index: false, follow: true },
   };
 }
 
@@ -85,16 +86,16 @@ export default async function CategoryCityHubPage({
   const supabase = await createClient();
   const [category, city] = await Promise.all([
     resolveCategoryBySlug(supabase, categorySlug, locale),
-    resolveCityBySlug(supabase, citySlug),
+    resolveCityBySlug(citySlug),
   ]);
   if (!category || !city) notFound();
 
-  const currentPage = Math.max(1, parseInt(page || "1") || 1);
+  const currentPage = parseHubPage(page);
   const name = getLocalizedCategoryName(category, locale);
 
   const { listings, count } = await queryHubListings(supabase, {
     categoryId: category.id,
-    city: city.name,
+    citySlug,
     page: currentPage,
   });
 
@@ -102,13 +103,14 @@ export default async function CategoryCityHubPage({
   if (count === 0) notFound();
 
   const totalPages = Math.max(1, Math.ceil(count / HUB_PAGE_SIZE));
+  if (currentPage > totalPages) notFound();
 
   const t = await getTranslations("Hub");
 
   const [categories, cityHubs, catCityHubs] = await Promise.all([
     fetchCategories(supabase),
-    getCityHubs(supabase),
-    getCategoryCityHubs(supabase),
+    getCityHubs(),
+    getCategoryCityHubs(),
   ]);
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
 

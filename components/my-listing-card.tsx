@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Pencil, Trash2, MessageSquare, Flame, CheckCircle, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,9 +60,11 @@ export function MyListingCard({
   translations,
 }: MyListingCardProps) {
   const format = useFormatter();
+  const t = useTranslations("MyListings");
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [toggleFailed, setToggleFailed] = useState(false);
 
   const formatPrice = (price: number) =>
     format.number(price / 100, { style: "currency", currency: "EUR" });
@@ -84,7 +86,8 @@ export function MyListingCard({
 
   async function handleToggleStatus() {
     setToggling(true);
-    await toggleListingStatus(locale, listing.id);
+    const result = await toggleListingStatus(locale, listing.id);
+    setToggleFailed(!!result.error);
     setToggling(false);
   }
 
@@ -213,6 +216,7 @@ export function MyListingCard({
             </Button>
           </div>
         )}
+        {toggleFailed && <p role="alert" className="text-sm text-error">{t("listingReopenInvalid")}</p>}
       </div>
     </article>
   );

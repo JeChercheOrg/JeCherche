@@ -1,116 +1,57 @@
 import type { MetadataRoute } from "next";
-import { createClient } from "@/utils/supabase/server";
+import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/constants";
-import {
-  fetchCategories,
-  getCityHubs,
-  getCategoryCityHubs,
-  getCategorySlug,
-} from "@/lib/hubs";
+import { CATEGORY_CITY_MIN_LISTINGS, CITY_SEGMENT, getCategorySlug, groupCategoryCityHubs, groupCityHubs } from "@/lib/hubs";
+import { guides, guidePath, guidesPath } from "@/lib/guides";
+import { getListingCatalog } from "@/lib/listing-catalog";
+import { localizedUrls } from "@/lib/localized-seo";
 
-const locales = ["fr", "en", "es", "de"];
+type Locale = (typeof routing.locales)[number];
+
+function localizedEntries(
+  path: (locale: Locale) => string,
+  lastModified?: Date
+): MetadataRoute.Sitemap {
+  const languages = localizedUrls(path);
+  return routing.locales.map((locale) => ({
+    url: `${SITE_URL}/${locale}${path(locale)}`,
+    alternates: { languages },
+    lastModified,
+  }));
+}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const supabase = await createClient();
-
-  const { data: listings } = await supabase
-    .from("listings")
-    .select("id, updated_at")
-    .order("updated_at", { ascending: false });
-
-  const legalSlugs = ["mentions-legales", "confidentialite", "cgu", "cookies"];
-
-  const staticPages = locales.flatMap((locale) => [
-    {
-      url: `${SITE_URL}/${locale}`,
-      lastModified: new Date(),
-      changeFrequency: "daily" as const,
-      priority: 1,
-    },
-    {
-      url: `${SITE_URL}/${locale}/listings`,
-      lastModified: new Date(),
-      changeFrequency: "hourly" as const,
-      priority: 0.9,
-    },
-    {
-      url: `${SITE_URL}/${locale}/recherche`,
-      lastModified: new Date(),
-      changeFrequency: "daily" as const,
-      priority: 0.7,
-    },
-    ...legalSlugs.map((slug) => ({
-      url: `${SITE_URL}/${locale}/legal/${slug}`,
-      lastModified: new Date(),
-      changeFrequency: "yearly" as const,
-      priority: 0.2,
-    })),
-  ]);
-
-  const listingPages = (listings ?? []).flatMap((listing) =>
-    locales.map((locale) => ({
-      url: `${SITE_URL}/${locale}/listings/${listing.id}`,
-      lastModified: new Date(listing.updated_at),
-      changeFrequency: "weekly" as const,
-      priority: 0.7,
-    }))
-  );
-
-  // Programmatic SEO hubs — only for combinations that currently have content.
-  const [categories, cityHubs, catCityHubs] = await Promise.all([
-    fetchCategories(supabase),
-    getCityHubs(supabase),
-    getCategoryCityHubs(supabase),
-  ]);
-  const categoriesById = new Map(categories.map((c) => [c.id, c]));
-
-  const { data: activeByCategory } = await supabase
-    .from("listings")
-    .select("category_id")
-    .eq("status", "active")
-    .not("category_id", "is", null);
-  const activeCategoryIds = new Set(
-    (activeByCategory ?? []).map(
-      (r) => (r as { category_id: string }).category_id
-    )
-  );
-
-  const categoryPages = categories
-    .filter((category) => activeCategoryIds.has(category.id))
-    .flatMap((category) =>
-      locales.map((locale) => ({
-        url: `${SITE_URL}/${locale}/recherche/${getCategorySlug(category, locale)}`,
-        lastModified: new Date(),
-        changeFrequency: "daily" as const,
-        priority: 0.6,
-      }))
-    );
-
-  const cityPages = cityHubs.flatMap((city) =>
-    locales.map((locale) => ({
-      url: `${SITE_URL}/${locale}/recherche/villes/${city.slug}`,
-      lastModified: new Date(),
-      changeFrequency: "daily" as const,
-      priority: 0.5,
-    }))
-  );
-
-  const categoryCityPages = catCityHubs.flatMap((hub) => {
-    const category = categoriesById.get(hub.categoryId);
-    if (!category) return [];
-    return locales.map((locale) => ({
-      url: `${SITE_URL}/${locale}/recherche/${getCategorySlug(category, locale)}/${hub.citySlug}`,
-      lastModified: new Date(),
-      changeFrequency: "daily" as const,
-      priority: 0.5,
-    }));
-  });
+  const catalog = await getListingCatalog();
+  const rows = catalog?.publicRows ?? [];
+  const cities = groupCityHubs(rows);
+  const combinations = groupCategoryCityHubs(rows);
+  const categoriesById = new Map(catalog?.categories.map((category) => [category.id, category]));
+  const activeCategoryIds = new Set(rows.map((row) => row.category_id));
+  const canLinkCategory = (category: NonNullable<typeof catalog>["categories"][number]) =>
+    routing.locales.every((locale) => {
+      const slug = getCategorySlug(category, locale);
+      return slug && slug !== CITY_SEGMENT;
+    });
 
   return [
-    ...staticPages,
-    ...listingPages,
-    ...categoryPages,
-    ...cityPages,
-    ...categoryCityPages,
+    ...["", "/listings", "/recherche"].flatMap((path) => localizedEntries(() => path)),
+    ...["/fr/mentions-legales", "/fr/cgu", "/fr/confidentialite", "/fr/regles-de-publication", "/fr/vendeurs", "/fr/a-propos", "/fr/contact", "/fr/securite", guidesPath]
+      .map((path) => ({ url: `${SITE_URL}${path}` })),
+    ...guides.map((guide) => ({
+      url: `${SITE_URL}${guidePath(guide.slug)}`,
+      lastModified: guide.updatedOn,
+    })),
+    ...rows.flatMap((row) =>
+      localizedEntries(() => `/listings/${row.id}`, new Date(row.updated_at ?? row.created_at))
+    ),
+    ...(catalog?.categories ?? [])
+      .filter((category) => activeCategoryIds.has(category.id) && canLinkCategory(category))
+      .flatMap((category) => localizedEntries((locale) => `/recherche/${getCategorySlug(category, locale)}`)),
+    ...cities.flatMap((city) => localizedEntries(() => `/recherche/villes/${city.slug}`)),
+    ...combinations.flatMap((hub) => {
+      const category = categoriesById.get(hub.categoryId);
+      if (!category || !canLinkCategory(category) || hub.count < CATEGORY_CITY_MIN_LISTINGS) return [];
+      return localizedEntries((locale) => `/recherche/${getCategorySlug(category, locale)}/${hub.citySlug}`);
+    }),
   ];
 }

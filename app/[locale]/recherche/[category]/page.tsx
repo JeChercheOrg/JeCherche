@@ -4,15 +4,14 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { createClient } from "@/utils/supabase/server";
 import { HubView, type HubLinkSection } from "@/components/hub-view";
 import { SITE_URL } from "@/lib/constants";
-import { routing } from "@/i18n/routing";
+import { localizedUrls, pageSuffix, parseHubPage } from "@/lib/localized-seo";
 import {
   HUB_PAGE_SIZE,
   CITY_SEGMENT,
-  type HubLocale,
   fetchCategories,
   resolveCategoryBySlug,
   getCategorySlug,
-  getCategorySlugsByLocale,
+  getHubRows,
   getLocalizedCategoryName,
   queryHubListings,
   getCityHubs,
@@ -24,8 +23,10 @@ type Search = Promise<{ page?: string }>;
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Params;
+  searchParams: Search;
 }): Promise<Metadata> {
   const { locale, category: slug } = await params;
   if (slug === CITY_SEGMENT) return {};
@@ -36,13 +37,10 @@ export async function generateMetadata({
 
   const t = await getTranslations({ locale, namespace: "SEO" });
   const name = getLocalizedCategoryName(category, locale);
-  const slugs = getCategorySlugsByLocale(category);
-
-  const { count } = await supabase
-    .from("listings")
-    .select("id", { count: "exact", head: true })
-    .eq("category_id", category.id)
-    .eq("status", "active");
+  const page = parseHubPage((await searchParams).page);
+  const suffix = pageSuffix(page);
+  const rows = await getHubRows({ categoryId: category.id });
+  const indexable = rows.length > (page - 1) * HUB_PAGE_SIZE;
 
   const title = t("categoryHubTitle", { category: name });
   const description = t("categoryHubDescription", { category: name });
@@ -51,21 +49,16 @@ export async function generateMetadata({
     title,
     description,
     alternates: {
-      canonical: `${SITE_URL}/${locale}/recherche/${slug}`,
-      languages: Object.fromEntries(
-        routing.locales.map((l) => [
-          l,
-          `${SITE_URL}/${l}/recherche/${slugs[l as HubLocale]}`,
-        ])
-      ),
+      canonical: `${SITE_URL}/${locale}/recherche/${slug}${suffix}`,
+      ...(indexable && { languages: localizedUrls((l) => `/recherche/${getCategorySlug(category, l)}${suffix}`) }),
     },
     openGraph: {
       title,
       description,
-      url: `${SITE_URL}/${locale}/recherche/${slug}`,
+      url: `${SITE_URL}/${locale}/recherche/${slug}${suffix}`,
       type: "website",
     },
-    robots: (count ?? 0) > 0 ? undefined : { index: false, follow: true },
+    robots: indexable ? undefined : { index: false, follow: true },
   };
 }
 
@@ -86,7 +79,7 @@ export default async function CategoryHubPage({
   const category = await resolveCategoryBySlug(supabase, slug, locale);
   if (!category) notFound();
 
-  const currentPage = Math.max(1, parseInt(page || "1") || 1);
+  const currentPage = parseHubPage(page);
   const name = getLocalizedCategoryName(category, locale);
 
   const { listings, count } = await queryHubListings(supabase, {
@@ -94,13 +87,14 @@ export default async function CategoryHubPage({
     page: currentPage,
   });
   const totalPages = Math.max(1, Math.ceil(count / HUB_PAGE_SIZE));
+  if (currentPage > totalPages) notFound();
 
   const t = await getTranslations("Hub");
 
   const [categories, cityHubs, catCityHubs] = await Promise.all([
     fetchCategories(supabase),
-    getCityHubs(supabase),
-    getCategoryCityHubs(supabase),
+    getCityHubs(),
+    getCategoryCityHubs(),
   ]);
 
   const otherCategories = categories

@@ -12,15 +12,17 @@ export async function sendNotificationEmail(params: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
 }) {
   const client = getResend();
   if (!client) return;
   try {
-    await client.emails.send({
+    const { error } = await client.emails.send({
       from: "VendsMoi <notifications@vendsmoi.fr>",
       ...params,
     });
-  } catch (e) {
-    console.error("Failed to send email:", e);
+    if (error) console.error("Failed to send notification email");
+  } catch {
+    console.error("Failed to send notification email");
   }
 }

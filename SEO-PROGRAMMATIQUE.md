@@ -9,8 +9,9 @@
 
 VendsMoi est une marketplace inversée : **la demande est le contenu**. On expose
 donc chaque intention de recherche sur une URL dédiée, indexable et maillée, au
-lieu de la cacher derrière des filtres en `?query=` (non indexables, car le
-`canonical` de `/listings` supprime les paramètres).
+lieu de la cacher derrière les filtres de `/listings` (`noindex` et
+exclusion de l’exploration dans `robots.txt`). La pagination seule n’est pas
+un filtre.
 
 Deux intentions captées :
 
@@ -48,19 +49,31 @@ sauvegarde), les slugs sont **dérivés à la volée** :
   (texte libre) en regroupant par slug et en gardant l'orthographe la plus
   fréquente comme libellé canonique.
 
-➡️ **Aucune écriture Supabase. La feature est 100 % en lecture seule.**
+Les hubs et le sitemap ne réalisent aucune écriture Supabase.
 
 ## 4. Anti « thin content »
 
-Google pénalise les pages vides/dupliquées. Règles appliquées :
+Règles appliquées :
 
 - **Catégorie** : la page existe toujours (hub de navigation), mais passe en
-  `robots: noindex, follow` quand elle a 0 annonce active, et n'entre au sitemap
-  que si elle a ≥ 1 annonce active.
-- **Ville** et **catégorie × ville** : `notFound()` s'il n'y a aucune annonce
-  active correspondante → ces pages ont donc toujours du contenu réel.
-- Le sitemap est **entièrement piloté par le contenu** : seules les combinaisons
-  existantes y figurent (avec le slug **localisé** par langue).
+  `noindex, follow` quand elle n’a aucune demande admissible.
+- **Ville** : absente sans demande admissible ; **catégorie × ville** :
+  absente à zéro, accessible en `noindex, follow` à une ou deux, et indexable
+  à partir de trois. Le sitemap applique les mêmes seuils.
+- Une demande admissible est active, publiée depuis moins de 365 jours et
+  satisfait les mêmes critères que la publication : titre de 8 caractères et
+  description de 30 caractères minimum, catégorie existante, absence de termes
+  interdits et de doublon titre + description (après espaces extérieurs et
+  normalisation Unicode). Les deux fiches d’un doublon historique sont exclues.
+- Les fiches historiques de qualité insuffisante, clôturées ou expirées
+  restent accessibles sans indexation si leur contenu est autorisé. Les
+  demandes interdites ne s’affichent qu’au propriétaire ou à l’administrateur.
+
+La durée est calculée à partir de `created_at` : aucun statut ni contenu n’est
+réécrit. Le filtre de contenu textuel est heuristique et ne remplace pas la
+modération humaine. Le contrôle de publication s’applique aux Server Actions ;
+les requêtes directes à la Data API et les écritures concurrentes demandent
+des garanties en base avant de pouvoir être bloquées au même niveau.
 
 Chaque page hub est unique : H1 + intro dynamique (compteur pluralisé), encart
 vendeur, grille d'annonces, FAQ (JSON-LD `FAQPage`), maillage interne, fil
@@ -69,8 +82,12 @@ d'Ariane.
 ## 5. Données structurées & metadata
 
 - `generateMetadata` par page : `title`/`description` (namespace `SEO`, avec
-  placeholders), `canonical` auto-référent, `alternates.languages` (hreflang avec
-  les slugs localisés), Open Graph.
+  placeholders), `canonical` auto-référent (avec la page de pagination),
+  `alternates.languages` (hreflang avec les slugs localisés et `x-default` en
+  français), Open Graph.
+- Les en-têtes `Link` automatiques de next-intl sont désactivés : seuls les
+  gabarits qui connaissent leurs traductions publient des alternates HTML.
+  Les pages uniquement françaises conservent leur canonical, sans hreflang.
 - JSON-LD : `ItemList` (les annonces), `FAQPage`, `BreadcrumbList` (via
   `Breadcrumbs`).
 
@@ -83,6 +100,8 @@ d'Ariane.
   « Villes populaires », « Catégories à `<ville>` » — uniquement vers des combos
   non vides.
 - `sitemap.ts` : index + catégories + villes + catégories×villes × 4 locales.
+- Une fiche peut renvoyer vers ses hubs catégorie et ville, plus trois
+  demandes admissibles de la même catégorie si elles existent.
 
 ## 7. i18n
 
@@ -106,32 +125,36 @@ Nouvelles clés dans `messages/{fr,en,es,de}.json` :
 **Modifiés**
 
 - `components/pagination.tsx` — prop `basePath` optionnelle (rétro-compatible).
-- `app/sitemap.ts` — ajout des URLs hub, gé par le contenu réel.
+- `app/sitemap.ts` — fiches et hubs admissibles, pages statiques canoniques et guides francophones.
 - `app/[locale]/listings/page.tsx` — bloc de maillage vers les hubs.
 - `messages/{fr,en,es,de}.json` — traductions `SEO` + `Hub`.
 
 ## 9. Validation
 
-- `npm run build` : ✅ TypeScript OK, les 4 routes présentes en dynamique (`ƒ`).
-- Lint : les seules erreurs/avertissements sont **préexistants** (fichiers non
-  touchés) ; aucun sur le code ajouté.
-- Smoke test (`next start`, données réelles) :
-  - `/fr/recherche` rend l'annuaire (catégories + Auboué).
-  - `/fr/recherche/jeux-video`, `/en/recherche/video-games` rendent le hub.
-  - hub catégorie vide → `<meta name="robots" content="noindex, follow">`.
-  - slug invalide → page 404 localisée (soft-404 `noindex`, comme le reste du site).
-  - `sitemap.xml` liste index + catégories + ville + catégorie×ville, slugs
-    localisés par langue.
+- `npm test` couvre la modération, les doublons, l’expiration et les statuts.
+- Vérification HTTP locale, avec données réelles en lecture seule : les URL
+  annoncées par le sitemap répondent 200 sans `noindex`, les huit guides sont
+  présents et la demande interdite citée au backlog est masquée dans les
+  quatre locales.
 
 ## 10. Limites & pistes
 
 - **Soft-404** (HTTP 200) sur slug invalide : comportement déjà connu du projet
   (réponse streamée via `loading.tsx`), atténué par le `noindex` automatique.
-- Correspondance ville par `ilike` exact sur le libellé canonique : robuste pour
-  des villes normalisées (autocomplétion BAN) ; les variantes orthographiques
-  d'une même ville ne sont pas fusionnées côté requête.
-- Micro-optimisation possible : mémoïser `fetchCategories`/`getCityHubs` (React
-  `cache`) pour dédupliquer entre `generateMetadata` et la page.
-- **Amorçage** : l'impact SEO dépend du volume d'annonces réelles (cf. « seed de
-  contenu »). Aujourd'hui, 3 annonces actives → quelques hubs indexables.
+- Les villes sont regroupées par slug : les variantes produisant le même slug
+  sont associées au même hub.
+- **Échelle** : le décompte exact de la première page évite une requête vide
+  pour les petits catalogues. Les lots suivants restent paginés par identifiant.
+  Le calcul est partagé dans la requête React, sans réutiliser un état périmé
+  entre requêtes. Le tri public et l’index de doublons ne sont calculés qu’à
+  leur première utilisation.
+- La publication et les fiches publiques doivent encore lire les titres et
+  descriptions historiques : un doublon expiré ou clôturé compte aussi.
+  À plus grande échelle, il faudra une clé de contenu normalisée et indexée
+  en base (mêmes règles d’espaces et d’Unicode), une vérification atomique à
+  la publication et un index adapté à la découverte publique. Filtrer les
+  lignes actives avant le dédoublonnage changerait la règle. Scinder également
+  le sitemap avant le seuil de 50 000 URL.
+- Les introductions courtes et FAQ existantes ont été conservées. Les
+  introductions éditoriales propres à chaque catégorie restent à rédiger.
 - Prochaine brique possible : images Open Graph dynamiques par hub.

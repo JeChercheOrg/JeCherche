@@ -2,8 +2,13 @@
 
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
+import { hasLocale } from "next-intl";
 import { sendNotificationEmail } from "@/lib/email";
 import { notifyFavoritersOfStatusChange } from "@/lib/favorite-notifications";
+import { routing } from "@/i18n/routing";
+import { isUuid, parseOfferPrice } from "@/lib/action-validation";
+import { processUploadedImage } from "@/lib/image-processing.server";
+import { isWithinListingValidity } from "@/lib/listing-policy";
 import {
   newOfferEmail,
   listingAcceptedEmail,
@@ -12,11 +17,28 @@ import {
 } from "@/lib/email-templates";
 import { SITE_URL } from "@/lib/constants";
 
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_IMAGES = 3;
+const MAX_OFFER_MESSAGE_LENGTH = 5000;
+const MAX_NEW_OFFER_PRICE_CENTS = 9_999_900;
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+
+function isOpenForOffers(listing: { status: string; created_at: string }) {
+  return listing.status === "active" && isWithinListingValidity(listing.created_at, Date.now());
+}
+
+function getOfferFields(formData: FormData, maxPriceCents?: number) {
+  const rawMessage = formData.get("message");
+  const message = typeof rawMessage === "string" ? rawMessage.trim() : "";
+  const price = parseOfferPrice(formData.get("price"), maxPriceCents);
+  const fieldErrors: Record<string, string> = {};
+  if (!message) fieldErrors.message = "fieldRequired";
+  else if (message.length > MAX_OFFER_MESSAGE_LENGTH || message.includes("\0")) {
+    fieldErrors.message = "errorGeneric";
+  }
+  if (price === undefined) fieldErrors.price = "pricePositive";
+  return { message, price, fieldErrors };
+}
 
 async function notifyOwnerOfNewOffer(
   supabase: SupabaseServerClient,
@@ -101,6 +123,9 @@ export async function createResponse(
   listingId: string,
   formData: FormData
 ): Promise<{ error?: string; fieldErrors?: Record<string, string> }> {
+  if (!hasLocale(routing.locales, locale) || !isUuid(listingId) || !(formData instanceof FormData)) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -113,7 +138,7 @@ export async function createResponse(
 
   const { data: listing } = await supabase
     .from("listings")
-    .select("user_id, status")
+    .select("user_id, status, created_at")
     .eq("id", listingId)
     .single();
 
@@ -121,7 +146,7 @@ export async function createResponse(
     return { error: "errorGeneric" };
   }
 
-  if (listing.status === "found") {
+  if (!isOpenForOffers(listing)) {
     return { error: "errorListingClosed" };
   }
 
@@ -140,39 +165,28 @@ export async function createResponse(
     return { error: "errorAlreadyResponded" };
   }
 
-  const message = formData.get("message") as string;
-  const priceStr = formData.get("price") as string;
-  const images = (formData.getAll("images") as File[]).filter(
-    (f) => f.size > 0
-  );
+  const { message, price, fieldErrors } = getOfferFields(formData, MAX_NEW_OFFER_PRICE_CENTS);
+  const uploads = formData.getAll("images").filter((entry) => typeof entry === "string" || entry.size > 0);
+  const images: Extract<Awaited<ReturnType<typeof processUploadedImage>>, { ok: true }>[] = [];
 
-  const fieldErrors: Record<string, string> = {};
-
-  if (!message || message.trim().length === 0) {
-    fieldErrors.message = "fieldRequired";
-  }
-
-  const price = Math.round(parseFloat(priceStr) * 100);
-  if (isNaN(price) || price <= 0) {
-    fieldErrors.price = "pricePositive";
-  }
-
-  if (images.length > MAX_IMAGES) {
+  if (uploads.length > MAX_IMAGES) {
     fieldErrors.images = "imageLimitError";
+  } else {
+    for (const file of uploads) {
+      if (typeof file === "string") {
+        fieldErrors.images = "imageFormatError";
+        break;
+      }
+      const image = await processUploadedImage(file);
+      if (!image.ok) {
+        fieldErrors.images = image.reason === "file-too-large" ? "imageSizeError" : "imageFormatError";
+        break;
+      }
+      images.push(image);
+    }
   }
 
-  for (const file of images) {
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      fieldErrors.images = "imageFormatError";
-      break;
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      fieldErrors.images = "imageSizeError";
-      break;
-    }
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
+  if (price === undefined || Object.keys(fieldErrors).length > 0) {
     return { fieldErrors };
   }
 
@@ -182,7 +196,7 @@ export async function createResponse(
       listing_id: listingId,
       user_id: user.id,
       price,
-      message: message.trim(),
+      message,
     })
     .select("id")
     .single();
@@ -196,21 +210,23 @@ export async function createResponse(
 
   if (images.length > 0) {
     for (let i = 0; i < images.length; i++) {
-      const file = images[i];
-      const ext = file.name.split(".").pop() || "jpg";
-      const storagePath = `${user.id}/${response.id}/${i}_${Date.now()}.${ext}`;
+      const { data: bytes, extension, contentType } = images[i];
+      const storagePath = `${user.id}/${response.id}/${i}_${Date.now()}.${extension}`;
 
       const { error: uploadError } = await supabase.storage
         .from("response-images")
-        .upload(storagePath, file, { contentType: file.type });
+        .upload(storagePath, bytes, { contentType });
 
       if (uploadError) continue;
 
-      await supabase.from("response_images").insert({
+      const { error: imageError } = await supabase.from("response_images").insert({
         response_id: response.id,
         storage_path: storagePath,
         position: i,
       });
+      if (imageError) {
+        await supabase.storage.from("response-images").remove([storagePath]);
+      }
     }
   }
 
@@ -221,7 +237,7 @@ export async function createResponse(
     listing.user_id,
     user.id,
     price
-  );
+  ).catch(() => console.error("Could not prepare new offer notification"));
 
   revalidatePath(`/${locale}/listings/${listingId}`);
   return {};
@@ -232,6 +248,9 @@ export async function acceptResponse(
   listingId: string,
   responseId: string
 ): Promise<{ error?: string }> {
+  if (!hasLocale(routing.locales, locale) || !isUuid(listingId) || !isUuid(responseId)) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -252,65 +271,64 @@ export async function acceptResponse(
     return { error: "errorNotOwner" };
   }
 
-  const { error: updateError } = await supabase
+  const { data: acceptedResponse, error: updateError } = await supabase
     .from("responses")
     .update({ status: "accepted" })
     .eq("id", responseId)
-    .eq("listing_id", listingId);
+    .eq("listing_id", listingId)
+    .eq("status", "pending")
+    .select("user_id, price")
+    .maybeSingle();
 
-  if (updateError) {
+  if (updateError || !acceptedResponse) {
     return { error: "errorGeneric" };
   }
 
-  await supabase
+  const { error: rejectOthersError } = await supabase
     .from("responses")
     .update({ status: "rejected" })
     .eq("listing_id", listingId)
     .neq("id", responseId)
     .eq("status", "pending");
 
-  await supabase
+  const { data: updatedListing, error: listingError } = await supabase
     .from("listings")
     .update({ status: "found" })
-    .eq("id", listingId);
-
-  const { data: acceptedResponse } = await supabase
-    .from("responses")
-    .select("user_id, price")
-    .eq("id", responseId)
-    .single();
-
-  if (acceptedResponse) {
-    const { data: listingForNotif } = await supabase
-      .from("listings")
-      .select("title")
-      .eq("id", listingId)
-      .single();
-
-    if (listingForNotif) {
-      const { data: sellerEmail } = await supabase.rpc(
-        "get_user_email_for_notification",
-        { user_uuid: acceptedResponse.user_id }
-      );
-
-      if (sellerEmail) {
-        const listingUrl = `${SITE_URL}/${locale}/listings/${listingId}`;
-        const email = offerAcceptedEmail(
-          listingForNotif.title,
-          acceptedResponse.price,
-          listingUrl
-        );
-        sendNotificationEmail({ to: sellerEmail, ...email });
-      }
-
-      notifyFavoritersOfStatusChange(
-        supabase, locale, listingId, user.id,
-        listingForNotif.title, "found"
-      );
-    }
-  }
+    .eq("id", listingId)
+    .eq("user_id", user.id)
+    .select("title")
+    .maybeSingle();
 
   revalidatePath(`/${locale}/listings/${listingId}`);
+  if (rejectOthersError || listingError || !updatedListing) {
+    console.error("Could not complete all offer acceptance updates");
+    return { error: "errorGeneric" };
+  }
+
+  try {
+    const { data: sellerEmail } = await supabase.rpc(
+      "get_user_email_for_notification",
+      { user_uuid: acceptedResponse.user_id }
+    );
+
+    if (sellerEmail) {
+      const listingUrl = `${SITE_URL}/${locale}/listings/${listingId}`;
+      const email = offerAcceptedEmail(
+        updatedListing.title,
+        acceptedResponse.price,
+        listingUrl
+      );
+      sendNotificationEmail({ to: sellerEmail, ...email });
+    }
+
+    notifyFavoritersOfStatusChange(
+      supabase, locale, listingId, user.id,
+      updatedListing.title, "found"
+    );
+  } catch {
+    console.error("Could not prepare accepted offer notification");
+  }
+
   return {};
 }
 
@@ -319,6 +337,9 @@ export async function rejectResponse(
   listingId: string,
   responseId: string
 ): Promise<{ error?: string }> {
+  if (!hasLocale(routing.locales, locale) || !isUuid(listingId) || !isUuid(responseId)) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -339,23 +360,20 @@ export async function rejectResponse(
     return { error: "errorNotOwner" };
   }
 
-  const { error: updateError } = await supabase
+  const { data: rejectedResponse, error: updateError } = await supabase
     .from("responses")
     .update({ status: "rejected" })
     .eq("id", responseId)
-    .eq("listing_id", listingId);
+    .eq("listing_id", listingId)
+    .eq("status", "pending")
+    .select("user_id")
+    .maybeSingle();
 
-  if (updateError) {
+  if (updateError || !rejectedResponse) {
     return { error: "errorGeneric" };
   }
 
-  const { data: rejectedResponse } = await supabase
-    .from("responses")
-    .select("user_id")
-    .eq("id", responseId)
-    .single();
-
-  if (rejectedResponse) {
+  try {
     const { data: listingForNotif } = await supabase
       .from("listings")
       .select("title")
@@ -374,6 +392,8 @@ export async function rejectResponse(
         sendNotificationEmail({ to: sellerEmail, ...email });
       }
     }
+  } catch {
+    console.error("Could not prepare rejected offer notification");
   }
 
   revalidatePath(`/${locale}/listings/${listingId}`);
@@ -385,6 +405,9 @@ export async function deleteResponse(
   listingId: string,
   responseId: string
 ): Promise<{ error?: string }> {
+  if (!hasLocale(routing.locales, locale) || !isUuid(listingId) || !isUuid(responseId)) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -401,32 +424,41 @@ export async function deleteResponse(
 
   const { data: response } = await supabase
     .from("responses")
-    .select("id, listing_id, response_images(storage_path)")
+    .select("id, user_id, response_images(storage_path)")
     .eq("id", responseId)
+    .eq("listing_id", listingId)
     .single();
 
   if (!response) {
     return { error: "errorGeneric" };
   }
 
-  const imagePaths = (response.response_images || []).map(
-    (img: { storage_path: string }) => img.storage_path
-  );
+  const imagePaths = (response.response_images || [])
+    .map((img: { storage_path: string }) => img.storage_path)
+    .filter((path: string) => {
+      const [owner, offer, filename, ...rest] = path.split("/");
+      return owner === response.user_id && offer === response.id && rest.length === 0 &&
+        Boolean(filename) && filename !== "." && filename !== "..";
+    });
 
-  if (imagePaths.length > 0) {
-    await supabase.storage.from("response-images").remove(imagePaths);
-  }
-
-  const { error: deleteError } = await supabase
+  const { data: deleted, error: deleteError } = await supabase
     .from("responses")
     .delete()
-    .eq("id", responseId);
+    .eq("id", responseId)
+    .eq("listing_id", listingId)
+    .select("id")
+    .maybeSingle();
 
-  if (deleteError) {
+  if (deleteError || !deleted) {
     return { error: "errorGeneric" };
   }
 
-  revalidatePath(`/${locale}/listings/${response.listing_id || listingId}`);
+  if (imagePaths.length > 0) {
+    const { error } = await supabase.storage.from("response-images").remove(imagePaths);
+    if (error) console.error("Could not clean up deleted offer images");
+  }
+
+  revalidatePath(`/${locale}/listings/${listingId}`);
   return {};
 }
 
@@ -435,6 +467,9 @@ export async function updateResponse(
   responseId: string,
   formData: FormData
 ): Promise<{ error?: string; fieldErrors?: Record<string, string> }> {
+  if (!hasLocale(routing.locales, locale) || !isUuid(responseId) || !(formData instanceof FormData)) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -449,6 +484,7 @@ export async function updateResponse(
     .from("responses")
     .select("id, user_id, status, listing_id")
     .eq("id", responseId)
+    .eq("user_id", user.id)
     .single();
 
   if (!response || response.user_id !== user.id) {
@@ -459,35 +495,25 @@ export async function updateResponse(
     return { error: "errorNotPending" };
   }
 
-  const message = formData.get("message") as string;
-  const priceStr = formData.get("price") as string;
-
-  const fieldErrors: Record<string, string> = {};
-
-  if (!message || message.trim().length === 0) {
-    fieldErrors.message = "fieldRequired";
-  }
-
-  const price = Math.round(parseFloat(priceStr) * 100);
-  if (isNaN(price) || price <= 0) {
-    fieldErrors.price = "pricePositive";
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
+  const { message, price, fieldErrors } = getOfferFields(formData);
+  if (price === undefined || Object.keys(fieldErrors).length > 0) {
     return { fieldErrors };
   }
 
-  const { error: updateError } = await supabase
+  const { data: updated, error: updateError } = await supabase
     .from("responses")
     .update({
       price,
-      message: message.trim(),
+      message,
     })
-    .eq("id", responseId);
+    .eq("id", responseId)
+    .eq("user_id", user.id)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
 
-  if (updateError) {
-    return { error: "errorGeneric" };
-  }
+  if (updateError) return { error: "errorGeneric" };
+  if (!updated) return { error: "errorNotPending" };
 
   revalidatePath(`/${locale}/listings/${response.listing_id}`);
   return {};
@@ -504,6 +530,9 @@ export async function acceptListing(
   locale: string,
   listingId: string
 ): Promise<{ error?: string }> {
+  if (!hasLocale(routing.locales, locale) || !isUuid(listingId)) {
+    return { error: "errorGeneric" };
+  }
   const supabase = await createClient();
 
   const {
@@ -516,7 +545,7 @@ export async function acceptListing(
 
   const { data: listing } = await supabase
     .from("listings")
-    .select("user_id, price, status")
+    .select("user_id, price, status, created_at")
     .eq("id", listingId)
     .single();
 
@@ -524,12 +553,16 @@ export async function acceptListing(
     return { error: "errorGeneric" };
   }
 
-  if (listing.status === "found") {
+  if (!isOpenForOffers(listing)) {
     return { error: "errorListingClosed" };
   }
 
   if (listing.user_id === user.id) {
     return { error: "errorOwnListing" };
+  }
+
+  if (!Number.isInteger(listing.price) || listing.price <= 0) {
+    return { error: "errorNoFixedBudget" };
   }
 
   const { error: insertError } = await supabase
@@ -555,7 +588,7 @@ export async function acceptListing(
     listing.user_id,
     user.id,
     listing.price
-  );
+  ).catch(() => console.error("Could not prepare accepted listing notification"));
 
   revalidatePath(`/${locale}/listings/${listingId}`);
   return {};

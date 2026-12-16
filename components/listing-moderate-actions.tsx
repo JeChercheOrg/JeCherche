@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Pencil, Trash2, CheckCircle, RotateCcw, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,9 +31,11 @@ export function ListingModerateActions({
   isAdmin,
   translations,
 }: ListingModerateActionsProps) {
+  const t = useTranslations("MyListings");
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [toggleFailed, setToggleFailed] = useState(false);
 
   async function handleDelete() {
     setDeleting(true);
@@ -42,7 +45,8 @@ export function ListingModerateActions({
 
   async function handleToggleStatus() {
     setToggling(true);
-    await toggleListingStatus(locale, listingId);
+    const result = await toggleListingStatus(locale, listingId);
+    setToggleFailed(!!result.error);
     setToggling(false);
   }
 
@@ -116,6 +120,7 @@ export function ListingModerateActions({
           </Button>
         </div>
       )}
+      {toggleFailed && <p role="alert" className="text-sm text-error">{t("listingReopenInvalid")}</p>}
     </div>
   );
 }

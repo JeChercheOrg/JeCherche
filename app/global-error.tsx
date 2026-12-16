@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 
 // Rendered only when the root layout itself crashes. It replaces the whole
 // document, so it must provide its own <html>/<body> and inline styles.
@@ -12,7 +13,7 @@ export default function GlobalError({
   unstable_retry: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    console.error("Unexpected root layout error");
   }, [error]);
 
   return (
@@ -51,6 +52,11 @@ export default function GlobalError({
           >
             {"Réessayer"}
           </button>
+          <form method="get" action="/fr/listings" style={{ marginTop: "1.5rem" }}>
+            <input type="search" name="q" aria-label="Rechercher une annonce" placeholder="Rechercher une annonce" />
+            <button type="submit">Rechercher</button>
+          </form>
+          <p><Link href="/fr">Retour à l’accueil</Link></p>
         </div>
       </body>
     </html>
