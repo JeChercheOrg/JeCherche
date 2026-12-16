@@ -24,7 +24,7 @@ export function ErrorNavigation({
           <span className="sr-only">{search}</span>
         </button>
       </form>
-      <Link href={`/${locale}`} className="text-sm text-text-primary underline">
+      <Link prefetch={false} href={`/${locale}`} className="text-sm text-text-primary underline">
         {backHome}
       </Link>
     </div>

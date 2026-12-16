@@ -1,9 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { getUnreadCount } from "@/app/actions/messages";
-
-const POLL_INTERVAL = 30000;
 
 export function UnreadBadge({
   initialCount,
@@ -13,20 +11,26 @@ export function UnreadBadge({
 }) {
   const [count, setCount] = useState(initialCount);
 
-  const refresh = useCallback(async () => {
-    const newCount = await getUnreadCount();
-    setCount(newCount);
-  }, []);
-
   useEffect(() => {
-    const interval = setInterval(refresh, POLL_INTERVAL);
-    return () => clearInterval(interval);
-  }, [refresh]);
+    let active = true;
+    async function refresh() {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const newCount = await getUnreadCount();
+        if (active) setCount(newCount);
+      } catch {
+        // Keep the last known count if the request fails.
+      }
+    }
 
-  useEffect(() => {
+    document.addEventListener("visibilitychange", refresh);
     window.addEventListener("conversation-read", refresh);
-    return () => window.removeEventListener("conversation-read", refresh);
-  }, [refresh]);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("conversation-read", refresh);
+    };
+  }, []);
 
   if (count <= 0) return null;
 

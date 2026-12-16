@@ -69,7 +69,7 @@ export default function LoginForm({ locale }: { locale: string }) {
       />
 
       <div className="text-right -mt-2">
-        <Link
+        <Link prefetch={false}
           href={`/${locale}/forgot-password`}
           className="text-xs text-primary-text hover:underline"
         >
@@ -83,7 +83,7 @@ export default function LoginForm({ locale }: { locale: string }) {
 
       <p className="text-sm text-center text-text-secondary">
         {t("noAccount")}{" "}
-        <Link
+        <Link prefetch={false}
           href={`/${locale}/signup`}
           className="text-primary-text font-medium hover:underline"
         >

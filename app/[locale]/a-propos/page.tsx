@@ -33,23 +33,23 @@ export default async function AboutPage(props: TrustPageProps) {
         <p>
           VendsMoi facilite la mise en relation. Le site ne traite ni le paiement ni
           la livraison et ne certifie pas les biens ou les offres. Consultez les{" "}
-          <Link href="/fr/cgu">conditions générales d’utilisation</Link> et les{" "}
-          <Link href="/fr/securite">conseils anti-arnaque</Link> avant de conclure.
+          <Link prefetch={false} href="/fr/cgu">conditions générales d’utilisation</Link> et les{" "}
+          <Link prefetch={false} href="/fr/securite">conseils anti-arnaque</Link> avant de conclure.
         </p>
       </TrustSection>
       <TrustSection title="Qui édite le site ?">
         <p>
-          Consultez les <Link href="/fr/mentions-legales">mentions légales</Link>{" "}
+          Consultez les <Link prefetch={false} href="/fr/mentions-legales">mentions légales</Link>{" "}
           pour connaître l’éditeur du site.
         </p>
         <p>
-          Pour une question sur le projet, consultez la <Link href="/fr/contact">page de contact</Link>.
+          Pour une question sur le projet, consultez la <Link prefetch={false} href="/fr/contact">page de contact</Link>.
         </p>
       </TrustSection>
       <TrustSection title="Découvrir les demandes">
         <p>
-          <Link href="/fr/listings">Voir les demandes publiées</Link> ou{" "}
-          <Link href="/fr/listings/create">publier votre propre demande</Link>.
+          <Link prefetch={false} href="/fr/listings">Voir les demandes publiées</Link> ou{" "}
+          <Link prefetch={false} href="/fr/listings/create">publier votre propre demande</Link>.
         </p>
       </TrustSection>
     </TrustPage>

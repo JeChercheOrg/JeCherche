@@ -134,7 +134,7 @@ export default async function Home({
             <h2 id="latest-listings" className="text-lg font-semibold text-text-primary">
               {t("title")}
             </h2>
-            <Link
+            <Link prefetch={false}
               href={`/${locale}/listings`}
               className={`inline-flex items-center gap-1 text-sm font-medium hover:underline ${isFrenchHome ? "text-text-primary underline" : "text-primary-text"}`}
             >

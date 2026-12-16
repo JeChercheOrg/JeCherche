@@ -56,7 +56,7 @@ export default function GlobalError({
             <input type="search" name="q" aria-label="Rechercher une annonce" placeholder="Rechercher une annonce" />
             <button type="submit">Rechercher</button>
           </form>
-          <p><Link href="/fr">Retour à l’accueil</Link></p>
+          <p><Link prefetch={false} href="/fr">Retour à l’accueil</Link></p>
         </div>
       </body>
     </html>

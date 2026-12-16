@@ -85,7 +85,7 @@ export function ListingModerateActions({
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Link href={`/${locale}/my-listings/${listingId}/edit`}>
+          <Link href={`/${locale}/my-listings/${listingId}/edit`} prefetch={false}>
             <Button variant="secondary" size="sm">
               <Pencil className="h-3.5 w-3.5 mr-1.5" />
               {translations.edit}

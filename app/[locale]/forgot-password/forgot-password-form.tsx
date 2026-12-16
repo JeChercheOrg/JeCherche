@@ -85,7 +85,7 @@ export default function ForgotPasswordForm({ locale }: { locale: string }) {
       </Button>
 
       <p className="text-sm text-center text-text-secondary">
-        <Link
+        <Link prefetch={false}
           href={`/${locale}/login`}
           className="text-primary-text font-medium hover:underline"
         >

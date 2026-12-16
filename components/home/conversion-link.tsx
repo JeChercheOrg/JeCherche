@@ -16,7 +16,7 @@ export function ConversionLink({
   eventName?: string;
 }) {
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       onClick={eventName ? () => track(eventName) : undefined}
       className={`inline-flex min-h-11 items-center justify-center rounded-full border px-5 py-2.5 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-text-primary ${

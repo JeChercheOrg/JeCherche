@@ -28,10 +28,10 @@ export function HeroSection({ locale, translations }: HeroSectionProps) {
           {translations.subtitle}
         </p>
         <div className="flex flex-col items-center gap-3">
-          <Link href={`/${locale}/listings/create`}>
+          <Link prefetch={false} href={`/${locale}/listings/create`}>
             <Button size="lg">{translations.cta}</Button>
           </Link>
-          <Link href={`/${locale}/listings`}>
+          <Link prefetch={false} href={`/${locale}/listings`}>
             <Button variant="ghost" size="lg">{translations.viewAll}</Button>
           </Link>
         </div>

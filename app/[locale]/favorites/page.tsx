@@ -75,7 +75,7 @@ export default async function FavoritesPage({
         <div className="text-center py-16 space-y-3">
           <p className="text-text-secondary">{t("noFavorites")}</p>
           <p className="text-text-tertiary text-sm">{t("emptyState")}</p>
-          <Link
+          <Link prefetch={false}
             href={`/${locale}/listings`}
             className="inline-block mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover transition-colors"
           >

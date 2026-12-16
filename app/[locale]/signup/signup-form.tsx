@@ -210,12 +210,12 @@ export default function SignupForm({ locale }: { locale: string }) {
         <span>
           {t.rich("signupLegal", {
             terms: (chunks) => (
-              <Link href={`/${locale}/legal/cgu`} className="text-primary-text underline">
+              <Link prefetch={false} href={`/${locale}/legal/cgu`} className="text-primary-text underline">
                 {chunks}
               </Link>
             ),
             privacy: (chunks) => (
-              <Link href={`/${locale}/legal/confidentialite`} className="text-primary-text underline">
+              <Link prefetch={false} href={`/${locale}/legal/confidentialite`} className="text-primary-text underline">
                 {chunks}
               </Link>
             ),
@@ -229,7 +229,7 @@ export default function SignupForm({ locale }: { locale: string }) {
 
       <p className="text-sm text-center text-text-secondary">
         {t("hasAccount")}{" "}
-        <Link
+        <Link prefetch={false}
           href={`/${locale}/login`}
           className="text-primary-text font-medium hover:underline"
         >

@@ -55,7 +55,7 @@ export default async function GuidePage({ params }: Props) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <nav aria-label="Guides" className="mb-6">
-        <Link href={guidesPath} className={linkClass}>Tous les guides d’achat</Link>
+        <Link prefetch={false} href={guidesPath} className={linkClass}>Tous les guides d’achat</Link>
       </nav>
       <article>
         <header className="space-y-4">
@@ -83,7 +83,7 @@ export default async function GuidePage({ params }: Props) {
         <h2 className="text-xl font-semibold">Mettre ce guide en pratique</h2>
         <ul className="mt-3 space-y-2">
           {links.map(({ href, label }) => (
-            <li key={href}><Link href={href} className={linkClass}>{label}</Link></li>
+            <li key={href}><Link prefetch={false} href={href} className={linkClass}>{label}</Link></li>
           ))}
         </ul>
       </nav>

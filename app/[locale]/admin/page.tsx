@@ -2,21 +2,12 @@ import { createClient } from "@/utils/supabase/server";
 import { getTranslations, getFormatter, setRequestLocale } from "next-intl/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
-import { Shield, Pencil, MapPin, CheckCircle, Search } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Shield, Search } from "lucide-react";
+import type { ComponentProps } from "react";
 import { AdminListingCard } from "./admin-listing-card";
 import { moderationEnabled } from "@/lib/moderation-server";
 
-function getCategoryName(
-  category: { name: string; name_fr: string | null; name_es: string | null; name_de: string | null },
-  locale: string
-): string {
-  if (locale === "fr" && category.name_fr) return category.name_fr;
-  if (locale === "es" && category.name_es) return category.name_es;
-  if (locale === "de" && category.name_de) return category.name_de;
-  return category.name;
-}
+type AdminListing = ComponentProps<typeof AdminListingCard>["listing"] & { user_id: string };
 
 export default async function AdminPage({
   params,
@@ -45,7 +36,7 @@ export default async function AdminPage({
   let query = supabase
     .from("listings")
     .select(
-      "*, categories(name, name_fr, name_es, name_de), listing_images(storage_path, position), responses(count), profiles:listings_user_id_profiles_fkey(display_name)"
+      "id, user_id, title, price, created_at, status, categories(name, name_fr, name_es, name_de), listing_images(storage_path, position), responses(count)"
     )
     .order("created_at", { ascending: false });
 
@@ -57,7 +48,24 @@ export default async function AdminPage({
     query = query.ilike("title", `%${q}%`);
   }
 
-  const { data: listings } = await query;
+  const { data: listings, error } = await query.overrideTypes<AdminListing[], { merge: false }>();
+  if (error || !listings) {
+    throw new Error("Could not load admin listings");
+  }
+
+  const authorIds = [...new Set<string>(listings.map((listing) => listing.user_id))];
+  const authorNames = new Map<string, string>();
+  const batchSize = 100;
+  for (let offset = 0; offset < authorIds.length; offset += batchSize) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, display_name")
+      .in("id", authorIds.slice(offset, offset + batchSize));
+
+    for (const profile of profiles ?? []) {
+      if (profile.display_name) authorNames.set(profile.id, profile.display_name);
+    }
+  }
 
   const formatPrice = (price: number) =>
     format.number(price / 100, { style: "currency", currency: "EUR" });
@@ -77,7 +85,7 @@ export default async function AdminPage({
       </div>
 
       {moderationEnabled() && (
-        <Link href={`/${locale}/admin/signalements`} className="mb-6 inline-block underline">
+        <Link prefetch={false} href={`/${locale}/admin/signalements`} className="mb-6 inline-block underline">
           Signalements
         </Link>
       )}
@@ -99,7 +107,7 @@ export default async function AdminPage({
 
         <div className="flex gap-2">
           {["all", "active", "found"].map((s) => (
-            <Link
+            <Link prefetch={false}
               key={s}
               href={`/${locale}/admin?status=${s}${q ? `&q=${q}` : ""}`}
               className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${currentStatus === s
@@ -114,27 +122,24 @@ export default async function AdminPage({
       </div>
 
       <p className="text-sm text-text-tertiary mb-4">
-        {t("totalListings", { count: listings?.length ?? 0 })}
+        {t("totalListings", { count: listings.length })}
       </p>
 
-      {!listings || listings.length === 0 ? (
+      {listings.length === 0 ? (
         <p className="text-text-secondary text-center py-16">
           {t("noListings")}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {listings.map((listing) => {
-            const authorName =
-              (listing.profiles as { display_name: string } | null)
-                ?.display_name || t("unknownAuthor");
+          {listings.map(({ user_id, ...listing }) => {
             return (
               <AdminListingCard
                 key={listing.id}
                 listing={listing}
                 locale={locale}
-                authorName={authorName}
-                formatPrice={formatPrice}
-                formatDate={formatDate}
+                authorName={authorNames.get(user_id) ?? t("unknownAuthor")}
+                priceLabel={formatPrice(listing.price)}
+                dateLabel={formatDate(new Date(listing.created_at))}
                 translations={{
                   edit: tMy("edit"),
                   delete: tMy("delete"),

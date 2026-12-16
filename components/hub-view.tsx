@@ -122,7 +122,7 @@ export async function HubView({
             <p className="text-sm text-text-secondary">{sellerCta}</p>
           </div>
         </div>
-        <Link href={`/${locale}/signup`} className="shrink-0">
+        <Link prefetch={false} href={`/${locale}/signup`} className="shrink-0">
           <Button>{t("sellerBoxCta")}</Button>
         </Link>
       </section>
@@ -130,7 +130,7 @@ export async function HubView({
       {listings.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border py-16 text-center">
           <p className="text-text-secondary mb-4">{emptyText}</p>
-          <Link href={`/${locale}/listings/create`}>
+          <Link prefetch={false} href={`/${locale}/listings/create`}>
             <Button>{t("publishCta")}</Button>
           </Link>
         </div>
@@ -182,7 +182,7 @@ export async function HubView({
                 <ul className="space-y-1.5">
                   {section.links.map((link) => (
                     <li key={link.href}>
-                      <Link
+                      <Link prefetch={false}
                         href={link.href}
                         className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-primary-text hover:underline"
                       >
@@ -213,7 +213,7 @@ export async function HubView({
       )}
 
       <div className="mt-10 text-center">
-        <Link
+        <Link prefetch={false}
           href={`/${locale}/listings`}
           className="inline-flex items-center gap-1 text-sm font-medium text-primary-text hover:underline"
         >

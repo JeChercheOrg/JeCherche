@@ -93,7 +93,7 @@ export function MyListingCard({
 
   return (
     <article className="rounded-lg border border-border bg-surface overflow-hidden">
-      <Link href={`/${locale}/listings/${listing.id}`}>
+      <Link prefetch={false} href={`/${locale}/listings/${listing.id}`}>
         <div className={`relative aspect-[4/3] bg-background ${isFound ? "grayscale-[40%]" : ""}`}>
           {coverImage ? (
             <Image
@@ -185,7 +185,7 @@ export function MyListingCard({
           </div>
         ) : (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={`/${locale}/my-listings/${listing.id}/edit`}>
+            <Link prefetch={false} href={`/${locale}/my-listings/${listing.id}/edit`}>
               <Button variant="ghost" size="sm">
                 <Pencil className="h-3.5 w-3.5 mr-1" />
                 {translations.edit}

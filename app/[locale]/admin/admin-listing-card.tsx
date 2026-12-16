@@ -28,8 +28,8 @@ interface AdminListingCardProps {
   };
   locale: string;
   authorName: string;
-  formatPrice: (price: number) => string;
-  formatDate: (date: Date) => string;
+  priceLabel: string;
+  dateLabel: string;
   translations: {
     edit: string;
     delete: string;
@@ -63,8 +63,8 @@ export function AdminListingCard({
   listing,
   locale,
   authorName,
-  formatPrice,
-  formatDate,
+  priceLabel,
+  dateLabel,
   translations,
 }: AdminListingCardProps) {
   const t = useTranslations("MyListings");
@@ -92,7 +92,7 @@ export function AdminListingCard({
 
   return (
     <article className="rounded-lg border border-border bg-surface overflow-hidden">
-      <Link href={`/${locale}/listings/${listing.id}`}>
+      <Link prefetch={false} href={`/${locale}/listings/${listing.id}`}>
         <div className={`relative aspect-[4/3] bg-background ${isFound ? "grayscale-[40%]" : ""}`}>
           {coverImage ? (
             <Image
@@ -145,7 +145,7 @@ export function AdminListingCard({
           {listing.price === 0 ? (
             <span className="text-sm font-semibold text-text-secondary">{translations.priceTbd}</span>
           ) : (
-            formatPrice(listing.price)
+            priceLabel
           )}
         </p>
         <h2 className="text-sm font-medium text-text-primary truncate">
@@ -156,7 +156,7 @@ export function AdminListingCard({
           {authorName}
         </span>
         <time dateTime={listing.created_at} className="text-xs text-text-tertiary mt-0.5 block">
-          {formatDate(new Date(listing.created_at))}
+          {dateLabel}
         </time>
 
         {confirming ? (
@@ -185,7 +185,7 @@ export function AdminListingCard({
           </div>
         ) : (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={`/${locale}/my-listings/${listing.id}/edit`}>
+            <Link prefetch={false} href={`/${locale}/my-listings/${listing.id}/edit`}>
               <Button variant="ghost" size="sm">
                 <Pencil className="h-3.5 w-3.5 mr-1" />
                 {translations.edit}

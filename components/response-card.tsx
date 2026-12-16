@@ -81,6 +81,7 @@ export function ResponseCard({
       <div className="flex flex-wrap items-center gap-3">
         <Link
           href={`/${locale}/users/${response.user_id}`}
+          prefetch={false}
           className="flex items-center gap-2.5 group shrink-0"
         >
           <UserAvatar

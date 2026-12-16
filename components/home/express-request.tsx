@@ -212,7 +212,7 @@ export function ExpressRequest({
           {error === "existingDraft" && (
             <>
               {" "}
-              <Link href={publicationHref} className="font-semibold text-text-primary underline">
+              <Link prefetch={false} href={publicationHref} className="font-semibold text-text-primary underline">
                 {t("openDraft")}
               </Link>
             </>

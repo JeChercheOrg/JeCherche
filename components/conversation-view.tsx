@@ -206,7 +206,7 @@ export function ConversationView({
     <div className="mx-auto max-w-3xl h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] flex flex-col">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
-        <Link
+        <Link prefetch={false}
           href={`/${locale}/messages`}
           className="text-text-secondary hover:text-text-primary transition-colors"
         >
@@ -221,7 +221,7 @@ export function ConversationView({
           <p className="text-sm font-medium text-text-primary truncate">
             {conversation.other_user_name}
           </p>
-          <Link
+          <Link prefetch={false}
             href={`/${locale}/listings/${conversation.listing_id}`}
             className="text-xs text-text-tertiary hover:text-primary truncate block"
           >

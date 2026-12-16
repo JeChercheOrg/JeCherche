@@ -54,9 +54,9 @@ export default async function CreateListingPage({
           <h1 className="text-2xl font-bold text-text-primary">{t("publishedTitle")}</h1>
           <p className="break-words font-medium text-text-primary">{listing.title}</p>
           <div className="flex flex-wrap gap-4 text-sm">
-            <Link href={listingPath} className="underline">{t("viewPublished")}</Link>
-            <Link href={`/${locale}/account`} className="underline">{t("notificationSettings")}</Link>
-            <Link href={`/${locale}/listings/create`} className="underline">{t("publishAnother")}</Link>
+            <Link prefetch={false} href={listingPath} className="underline">{t("viewPublished")}</Link>
+            <Link prefetch={false} href={`/${locale}/account`} className="underline">{t("notificationSettings")}</Link>
+            <Link prefetch={false} href={`/${locale}/listings/create`} className="underline">{t("publishAnother")}</Link>
           </div>
           <ListingShare url={`${SITE_URL}${listingPath}`} />
         </section>

@@ -24,37 +24,37 @@ export function Footer({ locale, translations }: FooterProps) {
           © {new Date().getFullYear()} VendsMoi
         </p>
         <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-5">
-          <Link href={`/${locale}/listings`} className={linkClass}>
+          <Link href={`/${locale}/listings`} prefetch={false} className={linkClass}>
             {translations.listings}
           </Link>
-          <Link href={`/${locale}/listings/create`} className={linkClass}>
+          <Link href={`/${locale}/listings/create`} prefetch={false} className={linkClass}>
             {translations.publish}
           </Link>
-          <Link href={`${legalBase}/mentions-legales`} className={linkClass}>
+          <Link href={`${legalBase}/mentions-legales`} prefetch={false} className={linkClass}>
             {translations.legalNotice}
           </Link>
-          <Link href={`${legalBase}/confidentialite`} className={linkClass}>
+          <Link href={`${legalBase}/confidentialite`} prefetch={false} className={linkClass}>
             {translations.privacy}
           </Link>
-          <Link href={`${legalBase}/cgu`} className={linkClass}>
+          <Link href={`${legalBase}/cgu`} prefetch={false} className={linkClass}>
             {translations.terms}
           </Link>
-          <Link href={`${legalBase}/cookies`} className={linkClass}>
+          <Link href={`${legalBase}/cookies`} prefetch={false} className={linkClass}>
             {translations.cookies}
           </Link>
-          <Link href={`/${locale}/regles-de-publication`} className={linkClass} lang="fr">
+          <Link href={`/${locale}/regles-de-publication`} prefetch={false} className={linkClass} lang="fr">
             Règles de publication
           </Link>
-          <Link href="/fr/a-propos" className={linkClass} lang="fr">
+          <Link href="/fr/a-propos" prefetch={false} className={linkClass} lang="fr">
             À propos
           </Link>
-          <Link href="/fr/contact" className={linkClass} lang="fr">
+          <Link href="/fr/contact" prefetch={false} className={linkClass} lang="fr">
             Contact
           </Link>
-          <Link href="/fr/securite" className={linkClass} lang="fr">
+          <Link href="/fr/securite" prefetch={false} className={linkClass} lang="fr">
             Sécurité
           </Link>
-          <Link href="/fr#faq" className={linkClass} lang="fr">
+          <Link href="/fr#faq" prefetch={false} className={linkClass} lang="fr">
             FAQ
           </Link>
         </nav>

@@ -41,7 +41,7 @@ export function CategoryBar({
 
   return (
     <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-      <Link href={buildHref(locale, currentQuery, undefined, basePath)}>
+      <Link prefetch={false} href={buildHref(locale, currentQuery, undefined, basePath)}>
         <Badge
           variant={!currentCategory ? "primary" : "default"}
           className="whitespace-nowrap cursor-pointer hover:bg-primary-light hover:text-primary-text transition-colors shrink-0"
@@ -50,7 +50,7 @@ export function CategoryBar({
         </Badge>
       </Link>
       {categories.map((category) => (
-        <Link
+        <Link prefetch={false}
           key={category.id}
           href={buildHref(locale, currentQuery, category.id, basePath)}
         >

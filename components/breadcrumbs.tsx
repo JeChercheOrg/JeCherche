@@ -39,6 +39,7 @@ export function Breadcrumbs({
               {item.href ? (
                 <Link
                   href={`/${locale}${item.href}`}
+                  prefetch={false}
                   className="hover:text-text-primary hover:underline"
                 >
                   {item.label}

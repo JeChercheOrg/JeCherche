@@ -44,7 +44,7 @@ export function ListingCard({ listing, locale, formatPrice, formatDate, foundLab
   const isFound = listing.status === "found";
 
   return (
-    <Link href={`/${locale}/listings/${listing.id}`} className="block h-full">
+    <Link prefetch={false} href={`/${locale}/listings/${listing.id}`} className="block h-full">
       <article className="group flex h-full flex-col rounded-lg border border-border bg-surface overflow-hidden transition-shadow duration-200 hover:shadow-md">
         <div className={`relative aspect-[4/3] bg-background ${isFound ? "grayscale-[40%]" : ""}`}>
           {coverImage ? (

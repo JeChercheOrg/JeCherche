@@ -6,7 +6,7 @@ export async function ReportLink({ locale, type, id }: { locale: string; type: R
   if (!(await canShowReportLink())) return null;
 
   return (
-    <Link href={`/${locale}/signalement/${type}/${id}`} className="text-sm underline">
+    <Link href={`/${locale}/signalement/${type}/${id}`} prefetch={false} className="text-sm underline">
       Signaler
     </Link>
   );

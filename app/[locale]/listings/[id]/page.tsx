@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { getTranslations, getFormatter, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -96,14 +96,15 @@ export default async function ListingDetailPage({
   const { locale, id } = await params;
   setRequestLocale(locale);
 
-  const t = await getTranslations("ListingDetail");
-  const tR = await getTranslations("Responses");
-  const tMy = await getTranslations("MyListings");
-  const tHub = await getTranslations("Hub");
-  const format = await getFormatter();
-  const supabase = await createClient();
-
-  const detail = await getListingDetail(id);
+  const [detail, supabase, t, tR, tMy, tHub, format] = await Promise.all([
+    getListingDetail(id),
+    createClient(),
+    getTranslations("ListingDetail"),
+    getTranslations("Responses"),
+    getTranslations("MyListings"),
+    getTranslations("Hub"),
+    getFormatter(),
+  ]);
   if (!detail) notFound();
   const { listing, user, isOwner, isAdmin, isPublicDetail, indexable, catalog } = detail;
   const category = listing.categories as Parameters<typeof getCategorySlug>[0] | null;
@@ -114,11 +115,19 @@ export default async function ListingDetailPage({
   ).slice(0, 3) ?? [];
   const hasCityHub = citySlug && catalog?.publicRows.some((row) => row.city && slugify(row.city) === citySlug);
 
-  const { data: author } = await supabase
-    .from("profiles")
-    .select("display_name, avatar_path")
-    .eq("id", listing.user_id)
-    .single();
+  const [{ data: author }, { data: responses }, { data: favorite }, { data: existingResponse }] = await Promise.all([
+    supabase.from("profiles").select("display_name, avatar_path").eq("id", listing.user_id).single(),
+    supabase.from("responses")
+      .select("*, profiles:responses_user_id_profiles_fkey(display_name, avatar_path), response_images(storage_path, position)")
+      .eq("listing_id", id)
+      .order("price", { ascending: true }),
+    user
+      ? supabase.from("favorites").select("id").eq("user_id", user.id).eq("listing_id", id).maybeSingle()
+      : { data: null },
+    user && !isOwner
+      ? supabase.from("responses").select("id").eq("listing_id", id).eq("user_id", user.id).maybeSingle()
+      : { data: null },
+  ]);
 
   const authorName = author?.display_name || t("postedBy");
   const authorAvatarUrl = author?.avatar_path
@@ -128,36 +137,9 @@ export default async function ListingDetailPage({
   const images = listing.listing_images || [];
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 
-  const { data: responses } = await supabase
-    .from("responses")
-    .select("*, profiles:responses_user_id_profiles_fkey(display_name, avatar_path), response_images(storage_path, position)")
-    .eq("listing_id", id)
-    .order("price", { ascending: true });
-
   const canModerate = isOwner || isAdmin;
-
-  let isFavorited = false;
-  if (user) {
-    const { data: fav } = await supabase
-      .from("favorites")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("listing_id", id)
-      .maybeSingle();
-    isFavorited = !!fav;
-  }
-
-  let hasResponded = false;
-  if (user && !isOwner) {
-    const { data: existingResponse } = await supabase
-      .from("responses")
-      .select("id")
-      .eq("listing_id", id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-    hasResponded = !!existingResponse;
-  }
-
+  const isFavorited = !!favorite;
+  const hasResponded = !!existingResponse;
   const canRespond = !!user && !isOwner && !isAdmin && !hasResponded && indexable;
 
   const responseTranslations = {
@@ -263,7 +245,7 @@ export default async function ListingDetailPage({
             {category && (
               <Badge variant="secondary">
                 {categorySlug && categorySlug !== CITY_SEGMENT && (indexable || related.length > 0) ? (
-                  <Link href={`/${locale}/recherche/${categorySlug}`}>
+                  <Link href={`/${locale}/recherche/${categorySlug}`} prefetch={false}>
                     {getLocalizedCategoryName(category, locale)}
                   </Link>
                 ) : getLocalizedCategoryName(category, locale)}
@@ -329,7 +311,7 @@ export default async function ListingDetailPage({
                   <span className="inline-flex items-center gap-1 text-sm text-text-secondary">
                     <MapPin className="h-3.5 w-3.5" />
                     {hasCityHub ? (
-                      <Link href={`/${locale}/recherche/villes/${citySlug}`}>{listing.city}</Link>
+                      <Link href={`/${locale}/recherche/villes/${citySlug}`} prefetch={false}>{listing.city}</Link>
                     ) : listing.city} {listing.postal_code}
                   </span>
                 )}
@@ -361,13 +343,16 @@ export default async function ListingDetailPage({
 
             {indexable && <ListingShare url={`${SITE_URL}/${locale}/listings/${id}`} />}
             {user && !isOwner && isPublicDetail && (listing.status === "active" || listing.status === "found") && (
-              <ReportLink locale={locale} type="listing" id={id} />
+              <Suspense fallback={null}>
+                <ReportLink locale={locale} type="listing" id={id} />
+              </Suspense>
             )}
 
             <hr className="border-border" />
 
             <Link
               href={`/${locale}/users/${listing.user_id}`}
+              prefetch={false}
               className="flex items-center gap-3 group"
             >
               <UserAvatar
@@ -419,6 +404,7 @@ export default async function ListingDetailPage({
                 <hr className="border-border" />
                 <Link
                   href={`/${locale}/login?redirectTo=/${locale}/listings/${id}`}
+                  prefetch={false}
                   className="block rounded-lg border border-primary/30 bg-primary-light/30 px-4 py-3 text-center hover:bg-primary-light/50 transition-colors"
                 >
                   <p className="text-sm font-medium text-primary-text">
@@ -442,7 +428,7 @@ export default async function ListingDetailPage({
                     <ul className="space-y-2">
                       {related.map((row) => (
                         <li key={row.id}>
-                          <Link className="underline" href={`/${locale}/listings/${row.id}`}>{row.title}</Link>
+                          <Link className="underline" href={`/${locale}/listings/${row.id}`} prefetch={false}>{row.title}</Link>
                         </li>
                       ))}
                     </ul>

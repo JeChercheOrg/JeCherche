@@ -84,7 +84,7 @@ export default async function SearchHubIndexPage({
         ) : (
           <div className="flex flex-wrap gap-2">
             {categories.map((category) => (
-              <Link
+              <Link prefetch={false}
                 key={category.id}
                 href={`/${locale}/recherche/${getCategorySlug(category, locale)}`}
                 className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-text-secondary transition-colors hover:border-border-hover hover:text-primary-text"
@@ -106,7 +106,7 @@ export default async function SearchHubIndexPage({
           </h2>
           <div className="flex flex-wrap gap-2">
             {cities.map((city) => (
-              <Link
+              <Link prefetch={false}
                 key={city.slug}
                 href={`/${locale}/recherche/villes/${city.slug}`}
                 className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-text-secondary transition-colors hover:border-border-hover hover:text-primary-text"

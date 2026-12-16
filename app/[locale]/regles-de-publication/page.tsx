@@ -51,14 +51,14 @@ export default async function ReglesDePublicationPage({
           id: "signalement",
           heading: "Signaler un contenu",
           paragraphs: [
-            <>Écrivez à l’adresse de contact indiquée dans les <Link href="/fr/mentions-legales">mentions légales</Link>. Ajoutez le lien exact de la page, identifiez le contenu concerné et expliquez pourquoi il est illicite ou contraire aux règles. Ne joignez pas de données personnelles inutiles et ne recopiez pas de contenu illicite.</>,
-            <>Un contenu contraire aux règles peut être retiré. Pour en savoir plus sur la modération ou demander le réexamen d’une décision, consultez les <Link href="/fr/cgu">CGU</Link>.</>,
+            <>Écrivez à l’adresse de contact indiquée dans les <Link prefetch={false} href="/fr/mentions-legales">mentions légales</Link>. Ajoutez le lien exact de la page, identifiez le contenu concerné et expliquez pourquoi il est illicite ou contraire aux règles. Ne joignez pas de données personnelles inutiles et ne recopiez pas de contenu illicite.</>,
+            <>Un contenu contraire aux règles peut être retiré. Pour en savoir plus sur la modération ou demander le réexamen d’une décision, consultez les <Link prefetch={false} href="/fr/cgu">CGU</Link>.</>,
           ],
         },
         {
           heading: "Publier ou répondre",
           paragraphs: [
-            <><Link href={`/${locale}/listings/create`}>Publier une demande</Link> ou <Link href={`/${locale}/listings`}>consulter les demandes</Link>.</>,
+            <><Link prefetch={false} href={`/${locale}/listings/create`}>Publier une demande</Link> ou <Link prefetch={false} href={`/${locale}/listings`}>consulter les demandes</Link>.</>,
           ],
         },
       ]}

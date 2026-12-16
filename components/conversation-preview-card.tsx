@@ -28,7 +28,7 @@ export function ConversationPreviewCard({
   const timeAgo = formatRelativeTime(conversation.last_message_at);
 
   return (
-    <Link
+    <Link prefetch={false}
       href={`/${locale}/messages/${conversation.id}`}
       className={`flex items-center gap-3 rounded-xl border bg-surface p-4 hover:border-border-hover hover:bg-surface-hover transition-colors ${conversation.has_unread ? "border-primary/40" : "border-border"}`}
     >

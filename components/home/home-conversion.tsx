@@ -118,7 +118,7 @@ export async function HomeBenefitsAndFaq({ locale, publishHref }: { locale: stri
                 {href && link && (
                   <>
                     {" "}
-                    <Link href={href} className="font-semibold text-text-primary underline">{link}</Link>
+                    <Link prefetch={false} href={href} className="font-semibold text-text-primary underline">{link}</Link>
                   </>
                 )}
               </p>

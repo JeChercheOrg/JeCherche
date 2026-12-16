@@ -7,6 +7,7 @@ import { HeaderNavigation } from "@/components/header-navigation";
 import { HeaderSearch } from "@/components/header-search";
 import { UnreadBadge } from "@/components/unread-badge";
 import { UserAvatar } from "@/components/user-avatar";
+import { getUnreadCount } from "@/app/actions/messages";
 
 const navigationLabels = {
   fr: { requests: "Demandes", sellers: "Vendeurs", menu: "Menu", navigation: "Navigation principale" },
@@ -23,7 +24,6 @@ interface HeaderProps {
   locale: string;
   avatarUrl?: string | null;
   displayName?: string | null;
-  unreadCount?: number;
   isAdmin?: boolean;
   translations: {
     login: string;
@@ -38,7 +38,12 @@ interface HeaderProps {
   };
 }
 
-export async function Header({ user, locale, avatarUrl, displayName, unreadCount, isAdmin, translations }: HeaderProps) {
+async function HeaderUnreadBadge({ userId }: { userId: string }) {
+  const count = await getUnreadCount();
+  return <UnreadBadge initialCount={count} currentUserId={userId} />;
+}
+
+export async function Header({ user, locale, avatarUrl, displayName, isAdmin, translations }: HeaderProps) {
   const [layout, home] = await Promise.all([
     getTranslations({ locale, namespace: "Layout" }),
     getTranslations({ locale, namespace: "HomePage" }),
@@ -61,12 +66,16 @@ export async function Header({ user, locale, avatarUrl, displayName, unreadCount
             <div className="ml-auto flex items-center gap-1">
               {user ? (
                 <>
-                  <Link href={`/${locale}/messages`} className={`relative ${linkStyle}`}>
+                  <Link href={`/${locale}/messages`} prefetch={false} className={`relative ${linkStyle}`}>
                     <MessageCircle aria-hidden="true" className="h-5 w-5" />
                     <span className="sr-only lg:not-sr-only">{translations.messages}</span>
-                    {user.id && <UnreadBadge initialCount={unreadCount ?? 0} currentUserId={user.id} />}
+                    {user.id && (
+                      <Suspense fallback={null}>
+                        <HeaderUnreadBadge userId={user.id} />
+                      </Suspense>
+                    )}
                   </Link>
-                  <Link href={`/${locale}/account`} className={`${linkStyle} px-1.5`}>
+                  <Link href={`/${locale}/account`} prefetch={false} className={`${linkStyle} px-1.5`}>
                     <span aria-hidden="true">
                       <UserAvatar displayName={displayName || user.email} avatarUrl={avatarUrl} size="sm" />
                     </span>
@@ -74,32 +83,33 @@ export async function Header({ user, locale, avatarUrl, displayName, unreadCount
                   </Link>
                 </>
               ) : (
-                <Link href={`/${locale}/login`} className={linkStyle}>{translations.login}</Link>
+                <Link href={`/${locale}/login`} prefetch={false} className={linkStyle}>{translations.login}</Link>
               )}
             </div>
           </>
         }
       >
-        <Link href={`/${locale}/listings`} className={linkStyle}>{labels.requests}</Link>
-        <Link href={locale === "fr" ? "/fr/vendeurs" : `/${locale}/recherche`} className={linkStyle}>
+        <Link href={`/${locale}/listings`} prefetch={false} className={linkStyle}>{labels.requests}</Link>
+        <Link href={locale === "fr" ? "/fr/vendeurs" : `/${locale}/recherche`} prefetch={false} className={linkStyle}>
           {labels.sellers}
         </Link>
         <Link
           href={`/${locale}/listings/create`}
+          prefetch={false}
           className={`inline-flex min-h-11 items-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-text-primary hover:bg-primary-hover ${focusStyle}`}
         >
           {home("heroCta")}
         </Link>
         {user ? (
           <div className="flex flex-col border-t border-border pt-2 lg:ml-auto lg:flex-row lg:gap-1 lg:border-t-0 lg:pt-0">
-            <Link href={`/${locale}/my-listings`} className={linkStyle}>{translations.myListings}</Link>
-            <Link href={`/${locale}/favorites`} className={linkStyle}>{translations.favorites}</Link>
+            <Link href={`/${locale}/my-listings`} prefetch={false} className={linkStyle}>{translations.myListings}</Link>
+            <Link href={`/${locale}/favorites`} prefetch={false} className={linkStyle}>{translations.favorites}</Link>
             {isAdmin && translations.admin && (
-              <Link href={`/${locale}/admin`} className={linkStyle}>{translations.admin}</Link>
+              <Link href={`/${locale}/admin`} prefetch={false} className={linkStyle}>{translations.admin}</Link>
             )}
           </div>
         ) : (
-          <Link href={`/${locale}/signup`} className={`${linkStyle} lg:ml-auto`}>{translations.signup}</Link>
+          <Link href={`/${locale}/signup`} prefetch={false} className={`${linkStyle} lg:ml-auto`}>{translations.signup}</Link>
         )}
       </HeaderNavigation>
     </header>

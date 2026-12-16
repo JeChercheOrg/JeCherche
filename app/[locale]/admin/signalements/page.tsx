@@ -31,7 +31,7 @@ export default async function ModerationQueue({ params }: { params: Promise<{ lo
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-8">
-      <Link href={`/${locale}/admin`} className="underline">Retour à l’administration</Link>
+      <Link prefetch={false} href={`/${locale}/admin`} className="underline">Retour à l’administration</Link>
       <h1 className="text-2xl font-bold">Signalements à examiner</h1>
       {error ? <p>La file de modération est indisponible.</p>
         : !reports?.length ? <p>Aucun signalement en attente.</p>
@@ -43,7 +43,7 @@ export default async function ModerationQueue({ params }: { params: Promise<{ lo
               return (
                 <li key={report.id} className="space-y-2 rounded border border-border p-3 break-words">
                   <p>{report.target_type} · <code>{report.target_id}</code> · {report.reason}</p>
-                  {href && <Link href={href} className="underline">
+                  {href && <Link prefetch={false} href={href} className="underline">
                     {report.target_type === "offer" ? "Ouvrir la demande liée" : "Ouvrir le contenu"}
                   </Link>}
                   <p>{format.dateTime(new Date(report.created_at), { dateStyle: "medium", timeStyle: "short" })}</p>

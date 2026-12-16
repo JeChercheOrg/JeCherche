@@ -42,7 +42,7 @@ export default async function CookiesPage({
           heading: "Effacer les données du navigateur",
           paragraphs: [
             "Vous pouvez supprimer les cookies et les données du site dans les paramètres de votre navigateur. Vous risquez alors d’être déconnecté et de perdre vos préférences de langue ou vos brouillons locaux.",
-            <>Pour en savoir plus sur vos données et vos droits, consultez la <Link href="/fr/confidentialite">politique de confidentialité</Link>.</>,
+            <>Pour en savoir plus sur vos données et vos droits, consultez la <Link prefetch={false} href="/fr/confidentialite">politique de confidentialité</Link>.</>,
           ],
         },
       ]}

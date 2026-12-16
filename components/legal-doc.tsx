@@ -20,7 +20,7 @@ interface LegalDocProps {
 export function LegalDoc({ locale, title, intro, sections }: LegalDocProps) {
   return (
     <article lang="fr" className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
-      <Link
+      <Link prefetch={false}
         href={`/${locale}`}
         className="inline-flex items-center gap-1.5 text-sm text-text-tertiary hover:text-text-primary transition-colors"
       >

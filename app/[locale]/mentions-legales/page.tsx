@@ -32,7 +32,7 @@ export default async function MentionsLegalesPage({
           paragraphs: [
             <>Adresse publiée : <a href="mailto:contact@vendsmoi.fr">contact@vendsmoi.fr</a>.</>,
             "Cette adresse est réservée à la réception des messages adressés à VendsMoi.",
-            <>Pour signaler un contenu, consultez la procédure dans les <Link href="/fr/regles-de-publication#signalement">règles de publication</Link>.</>,
+            <>Pour signaler un contenu, consultez la procédure dans les <Link prefetch={false} href="/fr/regles-de-publication#signalement">règles de publication</Link>.</>,
           ],
         },
         {
@@ -50,7 +50,7 @@ export default async function MentionsLegalesPage({
         {
           heading: "Autres documents",
           paragraphs: [
-            <>Consultez les <Link href="/fr/cgu">conditions générales d’utilisation</Link> et la <Link href="/fr/confidentialite">politique de confidentialité</Link>.</>,
+            <>Consultez les <Link prefetch={false} href="/fr/cgu">conditions générales d’utilisation</Link> et la <Link prefetch={false} href="/fr/confidentialite">politique de confidentialité</Link>.</>,
             "Entrée en vigueur : 16 décembre 2026 — version 1.0.",
           ],
         },

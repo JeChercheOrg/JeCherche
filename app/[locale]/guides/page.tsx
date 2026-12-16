@@ -33,7 +33,7 @@ export default async function GuidesPage({ params }: Props) {
         {guides.map((guide) => (
           <li key={guide.slug} className="rounded-xl border border-border p-5">
             <h2 className="text-lg font-semibold">
-              <Link href={guidePath(guide.slug)} className="underline underline-offset-4">
+              <Link prefetch={false} href={guidePath(guide.slug)} className="underline underline-offset-4">
                 {guide.title}
               </Link>
             </h2>

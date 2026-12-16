@@ -80,10 +80,14 @@ export default async function ListingsPage({
   const { q, category, price_min, price_max, sort, city, delivery, lat, lng, radius, show_found, page } = await searchParams;
   setRequestLocale(locale);
 
-  const t = await getTranslations("Listings");
-  const tHub = await getTranslations("Hub");
-  const format = await getFormatter();
-  const supabase = await createClient();
+  const [t, tHub, format, supabase, catalog] = await Promise.all([
+    getTranslations("Listings"),
+    getTranslations("Hub"),
+    getFormatter(),
+    createClient(),
+    getListingCatalog(),
+  ]);
+  const userRequest = supabase.auth.getUser();
 
   const searchQuery = q?.trim() || "";
   const priceMin = price_min ? parseInt(price_min) * 100 : null;
@@ -146,7 +150,6 @@ export default async function ListingsPage({
     query = query.eq("delivery_available", true);
   }
 
-  const catalog = await getListingCatalog();
   const eligible = new Set((show_found === "true"
     ? catalog?.rows.filter((row) => catalog.isDiscoverable(row, true))
     : catalog?.publicRows
@@ -163,19 +166,17 @@ export default async function ListingsPage({
     }
   }
   const from = (currentPage - 1) * PAGE_SIZE;
-  const listings = await fetchListingCards(supabase, matchingIds.slice(from, from + PAGE_SIZE), show_found === "true");
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [listings, { data: { user } }] = await Promise.all([
+    fetchListingCards(supabase, matchingIds.slice(from, from + PAGE_SIZE), show_found === "true"),
+    userRequest,
+  ]);
 
   const listingIds = listings?.map((l) => l.id) ?? [];
   const favoritedIds = user ? await getFavoriteIds(listingIds) : [];
 
-  const { data: categories } = await supabase
-    .from("categories")
-    .select("id, name, name_fr, name_es, name_de")
-    .order("name");
+  const categories = catalog
+    ? [...catalog.categories].sort((a, b) => a.name.localeCompare(b.name, "en"))
+    : (await supabase.from("categories").select("id, name, name_fr, name_es, name_de").order("name")).data;
 
   const formatPrice = (price: number) =>
     format.number(price / 100, { style: "currency", currency: "EUR" });
@@ -210,7 +211,7 @@ export default async function ListingsPage({
           {searchQuery ? t("searchResults", { query: searchQuery }) : t("title")}
         </h1>
         {hasFilters && (
-          <Link
+          <Link prefetch={false}
             href={`/${locale}/listings`}
             className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary transition-colors"
           >
@@ -316,7 +317,7 @@ export default async function ListingsPage({
           </h2>
           <div className="flex flex-wrap gap-2">
             {categories.map((c) => (
-              <Link
+              <Link prefetch={false}
                 key={c.id}
                 href={`/${locale}/recherche/${getCategorySlug(c, locale)}`}
                 className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-text-secondary transition-colors hover:border-border-hover hover:text-primary-text"
@@ -324,7 +325,7 @@ export default async function ListingsPage({
                 {getLocalizedCategoryName(c, locale)}
               </Link>
             ))}
-            <Link
+            <Link prefetch={false}
               href={`/${locale}/recherche`}
               className="rounded-full border border-primary bg-primary-light px-3 py-1.5 text-sm font-medium text-primary-text transition-colors hover:opacity-90"
             >

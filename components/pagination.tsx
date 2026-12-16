@@ -72,7 +72,7 @@ export function Pagination({
           <span className="hidden sm:inline">{translations.previous}</span>
         </span>
       ) : (
-        <Link
+        <Link prefetch={false}
           href={hrefFor(currentPage - 1)}
           rel="prev"
           className={`${arrowBase} ${arrowEnabled}`}
@@ -106,7 +106,7 @@ export function Pagination({
               {page}
             </span>
           ) : (
-            <Link
+            <Link prefetch={false}
               key={page}
               href={hrefFor(page)}
               aria-label={`${translations.pageLabel} ${page}`}
@@ -124,7 +124,7 @@ export function Pagination({
           <ChevronRight className="h-4 w-4" />
         </span>
       ) : (
-        <Link
+        <Link prefetch={false}
           href={hrefFor(currentPage + 1)}
           rel="next"
           className={`${arrowBase} ${arrowEnabled}`}

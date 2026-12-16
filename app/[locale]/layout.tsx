@@ -11,7 +11,6 @@ import { Footer } from "@/components/footer";
 import { ToastProvider } from "@/components/toast";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { getUnreadCount } from "@/app/actions/messages";
 import { SITE_URL, SITE_NAME } from "@/lib/constants";
 import "../globals.css";
 
@@ -85,9 +84,15 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ data: { user } }, tAuth, tLayout, tMyListings, tMessages, tFavorites, tAdmin] = await Promise.all([
+    supabase.auth.getUser(),
+    getTranslations("Auth"),
+    getTranslations("Layout"),
+    getTranslations("MyListings"),
+    getTranslations("Messages"),
+    getTranslations("Favorites"),
+    getTranslations("Admin"),
+  ]);
 
   let avatarUrl: string | null = null;
   let displayName: string | null = null;
@@ -105,14 +110,6 @@ export default async function LocaleLayout({
     displayName = profile?.display_name || null;
   }
 
-  const tAuth = await getTranslations("Auth");
-  const tLayout = await getTranslations("Layout");
-  const tMyListings = await getTranslations("MyListings");
-  const tMessages = await getTranslations("Messages");
-  const tFavorites = await getTranslations("Favorites");
-  const tAdmin = await getTranslations("Admin");
-
-  const unreadCount = user ? await getUnreadCount() : 0;
   const userIsAdmin = user?.app_metadata?.role === "admin";
 
   return (
@@ -126,7 +123,6 @@ export default async function LocaleLayout({
           locale={locale}
           avatarUrl={avatarUrl}
           displayName={displayName}
-          unreadCount={unreadCount}
           isAdmin={userIsAdmin}
           translations={{
             login: tAuth("login"),

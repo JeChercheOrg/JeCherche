@@ -47,7 +47,7 @@ export default async function SafetyPage(props: TrustPageProps) {
         </p>
         <p>
           Signalez le contenu via le bouton « Signaler » s’il est disponible
-          ou suivez les <Link href="/fr/regles-de-publication#signalement">règles de signalement</Link>.
+          ou suivez les <Link prefetch={false} href="/fr/regles-de-publication#signalement">règles de signalement</Link>.
           Un signalement sur VendsMoi ne remplace pas une démarche auprès des autorités.
           Le site <a href="https://www.cybermalveillance.gouv.fr/">Cybermalveillance.gouv.fr</a>{" "}
           propose des conseils et une orientation.

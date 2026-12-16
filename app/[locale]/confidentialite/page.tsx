@@ -26,7 +26,7 @@ export default async function ConfidentialitePage({
         {
           heading: "Responsable du traitement",
           paragraphs: [
-            <>Le responsable du traitement est l’éditeur de VendsMoi, dont l’identité et les coordonnées figurent dans les <Link href="/fr/mentions-legales">mentions légales</Link>.</>,
+            <>Le responsable du traitement est l’éditeur de VendsMoi, dont l’identité et les coordonnées figurent dans les <Link prefetch={false} href="/fr/mentions-legales">mentions légales</Link>.</>,
           ],
         },
         {
@@ -57,7 +57,7 @@ export default async function ConfidentialitePage({
         {
           heading: "Conservation et suppression",
           paragraphs: [
-            <>Vous pouvez déclencher la suppression de votre compte depuis <Link href={`/${locale}/account`}>Mon compte</Link>. La durée de conservation des données ne se confond pas avec le retrait d’une demande ou la fermeture du compte : certains éléments peuvent subsister, notamment dans les sauvegardes ou pour satisfaire une obligation légale.</>,
+            <>Vous pouvez déclencher la suppression de votre compte depuis <Link prefetch={false} href={`/${locale}/account`}>Mon compte</Link>. La durée de conservation des données ne se confond pas avec le retrait d’une demande ou la fermeture du compte : certains éléments peuvent subsister, notamment dans les sauvegardes ou pour satisfaire une obligation légale.</>,
             "Les durées de conservation prévues sont de 12 mois après expiration pour les demandes et de 24 mois d’inactivité pour les comptes, sous réserve d’une obligation légale de conservation.",
             "Pour les autres données, le critère de conservation est la durée nécessaire à leur finalité : permettre les échanges, traiter les signalements, assurer la sécurité ou répondre aux obligations légales.",
           ],
@@ -72,13 +72,13 @@ export default async function ConfidentialitePage({
           heading: "Vos droits",
           paragraphs: [
             "Selon les conditions prévues par le RGPD, vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation du traitement ou leur portabilité, et vous opposer à certains traitements. Lorsqu’un traitement repose sur votre consentement, vous pouvez le retirer à tout moment sans remettre en cause le traitement effectué auparavant.",
-            <>Pour exercer vos droits, utilisez le contact indiqué dans les <Link href="/fr/mentions-legales">mentions légales</Link>. Vous pouvez également introduire une réclamation auprès de la <a href="https://www.cnil.fr/">CNIL</a>.</>,
+            <>Pour exercer vos droits, utilisez le contact indiqué dans les <Link prefetch={false} href="/fr/mentions-legales">mentions légales</Link>. Vous pouvez également introduire une réclamation auprès de la <a href="https://www.cnil.fr/">CNIL</a>.</>,
           ],
         },
         {
           heading: "Cookies et stockage dans le navigateur",
           paragraphs: [
-            <>La <Link href="/fr/cookies">page Cookies</Link> détaille les usages du navigateur et les outils de mesure intégrés au site.</>,
+            <>La <Link prefetch={false} href="/fr/cookies">page Cookies</Link> détaille les usages du navigateur et les outils de mesure intégrés au site.</>,
           ],
         },
       ]}

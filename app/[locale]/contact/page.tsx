@@ -28,7 +28,7 @@ export default async function ContactPage(props: TrustPageProps) {
     >
       <TrustSection title="Question sur le site">
         <p>
-          Adresse publiée dans les <Link href="/fr/mentions-legales">mentions légales</Link> :{" "}
+          Adresse publiée dans les <Link prefetch={false} href="/fr/mentions-legales">mentions légales</Link> :{" "}
           <a href={`mailto:${publishedEmail}`}>{publishedEmail}</a>.
           Cette adresse sert uniquement à recevoir vos messages. VendsMoi ne l’utilise pas pour envoyer des e-mails.
         </p>
@@ -41,14 +41,14 @@ export default async function ContactPage(props: TrustPageProps) {
         <p>
           Utilisez le bouton « Signaler » s’il est disponible sur le contenu concerné
           ou suivez la{" "}
-          <Link href="/fr/regles-de-publication#signalement">procédure de signalement</Link>.
+          <Link prefetch={false} href="/fr/regles-de-publication#signalement">procédure de signalement</Link>.
           Si vous pensez avoir été victime d’une arnaque, consultez les{" "}
-          <Link href="/fr/securite#apres-une-arnaque">démarches à suivre</Link>.
+          <Link prefetch={false} href="/fr/securite#apres-une-arnaque">démarches à suivre</Link>.
         </p>
       </TrustSection>
       <TrustSection title="Données personnelles">
         <p>
-          La <Link href="/fr/confidentialite">politique de confidentialité</Link>{" "}
+          La <Link prefetch={false} href="/fr/confidentialite">politique de confidentialité</Link>{" "}
           explique comment exercer vos droits sur vos données.
         </p>
         <p>
