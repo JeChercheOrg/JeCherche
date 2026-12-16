@@ -17,6 +17,7 @@ import { ReportLink } from "@/components/report-link";
 import { FavoriteButton } from "@/components/favorite-button";
 import { JsonLd } from "@/components/json-ld";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { ResponsesSkeleton } from "@/components/listing-detail-skeleton";
 import { SITE_URL } from "@/lib/constants";
 import { getListingCatalog } from "@/lib/listing-catalog";
 import { isProhibitedListing, isPublicListingStatus } from "@/lib/listing-policy";
@@ -45,6 +46,90 @@ const getListingDetail = cache(async (id: string) => {
   const indexable = catalog?.isDiscoverable(listing) ?? false;
   return { listing, user, isOwner, isAdmin, isPublicDetail, indexable, catalog };
 });
+
+const getListingResponses = cache(async (listingId: string) => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("responses")
+    .select("*, profiles:responses_user_id_profiles_fkey(display_name, avatar_path), response_images(storage_path, position)")
+    .eq("listing_id", listingId)
+    .order("price", { ascending: true });
+  return data ?? [];
+});
+
+async function ResponsesCount({ listingId }: { listingId: string }) {
+  const responses = await getListingResponses(listingId);
+  if (responses.length === 0) return null;
+  return (
+    <span className="ml-1.5 text-text-tertiary font-normal">
+      ({responses.length})
+    </span>
+  );
+}
+
+async function ListingResponses({
+  listingId,
+  locale,
+  listingPrice,
+  supabaseUrl,
+  userId,
+  isOwner,
+  isAdmin,
+}: {
+  listingId: string;
+  locale: string;
+  listingPrice: number;
+  supabaseUrl: string;
+  userId?: string;
+  isOwner: boolean;
+  isAdmin: boolean;
+}) {
+  const [responses, tR, format] = await Promise.all([
+    getListingResponses(listingId),
+    getTranslations("Responses"),
+    getFormatter(),
+  ]);
+
+  if (responses.length === 0) {
+    return (
+      <p className="text-sm text-text-tertiary text-center py-8">
+        {tR("noResponses")}
+      </p>
+    );
+  }
+
+  const translations = {
+    yourOffer: tR("yourOffer"),
+    offeredPrice: tR("offeredPrice"),
+    statusPending: tR("statusPending"),
+    statusAccepted: tR("statusAccepted"),
+    statusRejected: tR("statusRejected"),
+  };
+  const formatPrice = (price: number) =>
+    format.number(price / 100, { style: "currency", currency: "EUR" });
+  const formatDate = (dateStr: string) =>
+    format.dateTime(new Date(dateStr), { day: "numeric", month: "short", year: "numeric" });
+
+  return (
+    <div className="space-y-4">
+      {responses.map((response) => (
+        <ResponseCard
+          key={response.id}
+          response={response}
+          locale={locale}
+          listingId={listingId}
+          listingPrice={listingPrice}
+          formatPrice={formatPrice}
+          formatDate={formatDate}
+          supabaseUrl={supabaseUrl}
+          isOwn={response.user_id === userId}
+          isListingOwner={isOwner}
+          isAdmin={isAdmin}
+          translations={translations}
+        />
+      ))}
+    </div>
+  );
+}
 
 export async function generateMetadata({
   params,
@@ -95,6 +180,8 @@ export default async function ListingDetailPage({
 }) {
   const { locale, id } = await params;
   setRequestLocale(locale);
+  // Start fetching responses early; the result is streamed via Suspense.
+  void getListingResponses(id);
 
   const [detail, supabase, t, tR, tMy, tHub, format] = await Promise.all([
     getListingDetail(id),
@@ -115,12 +202,8 @@ export default async function ListingDetailPage({
   ).slice(0, 3) ?? [];
   const hasCityHub = citySlug && catalog?.publicRows.some((row) => row.city && slugify(row.city) === citySlug);
 
-  const [{ data: author }, { data: responses }, { data: favorite }, { data: existingResponse }] = await Promise.all([
+  const [{ data: author }, { data: favorite }, { data: existingResponse }] = await Promise.all([
     supabase.from("profiles").select("display_name, avatar_path").eq("id", listing.user_id).single(),
-    supabase.from("responses")
-      .select("*, profiles:responses_user_id_profiles_fkey(display_name, avatar_path), response_images(storage_path, position)")
-      .eq("listing_id", id)
-      .order("price", { ascending: true }),
     user
       ? supabase.from("favorites").select("id").eq("user_id", user.id).eq("listing_id", id).maybeSingle()
       : { data: null },
@@ -141,24 +224,6 @@ export default async function ListingDetailPage({
   const isFavorited = !!favorite;
   const hasResponded = !!existingResponse;
   const canRespond = !!user && !isOwner && !isAdmin && !hasResponded && indexable;
-
-  const responseTranslations = {
-    yourOffer: tR("yourOffer"),
-    offeredPrice: tR("offeredPrice"),
-    statusPending: tR("statusPending"),
-    statusAccepted: tR("statusAccepted"),
-    statusRejected: tR("statusRejected"),
-  };
-
-  const formatResponseDate = (dateStr: string) =>
-    format.dateTime(new Date(dateStr), {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-
-  const formatPrice = (price: number) =>
-    format.number(price / 100, { style: "currency", currency: "EUR" });
 
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-4 py-4 sm:py-6">
@@ -189,15 +254,12 @@ export default async function ListingDetailPage({
             supabaseUrl={supabaseUrl}
           />
 
-          {/* Responses section */}
-          <div>
-            <h2 className="text-lg font-semibold text-text-primary mb-6">
+          <section aria-labelledby="responses-title">
+            <h2 id="responses-title" className="text-lg font-semibold text-text-primary mb-6">
               {tR("sectionTitle")}
-              {responses && responses.length > 0 && (
-                <span className="ml-1.5 text-text-tertiary font-normal">
-                  ({responses.length})
-                </span>
-              )}
+              <Suspense fallback={null}>
+                <ResponsesCount listingId={id} />
+              </Suspense>
             </h2>
 
             {canRespond && (
@@ -212,31 +274,18 @@ export default async function ListingDetailPage({
               </p>
             )}
 
-            {!responses || responses.length === 0 ? (
-              <p className="text-sm text-text-tertiary text-center py-8">
-                {tR("noResponses")}
-              </p>
-            ) : (
-              <div className="space-y-4">
-                {responses.map((response) => (
-                  <ResponseCard
-                    key={response.id}
-                    response={response}
-                    locale={locale}
-                    listingId={id}
-                    listingPrice={listing.price}
-                    formatPrice={formatPrice}
-                    formatDate={formatResponseDate}
-                    supabaseUrl={supabaseUrl}
-                    isOwn={response.user_id === user?.id}
-                    isListingOwner={isOwner}
-                    isAdmin={isAdmin}
-                    translations={responseTranslations}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+            <Suspense fallback={<ResponsesSkeleton />}>
+              <ListingResponses
+                listingId={id}
+                locale={locale}
+                listingPrice={listing.price}
+                supabaseUrl={supabaseUrl}
+                userId={user?.id}
+                isOwner={isOwner}
+                isAdmin={!!isAdmin}
+              />
+            </Suspense>
+          </section>
         </div>
 
         {/* Right column — sticky info card */}

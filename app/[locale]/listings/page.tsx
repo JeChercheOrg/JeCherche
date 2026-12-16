@@ -7,12 +7,14 @@ import { SearchBar } from "@/components/search-bar";
 import { CategoryBar } from "@/components/category-bar";
 import { ListingsFilters } from "@/components/listings-filters";
 import { ListingCard } from "@/components/listing-card";
+import { ListingGridSkeleton } from "@/components/listing-card-skeleton";
 import { Pagination } from "@/components/pagination";
 import { JsonLd } from "@/components/json-ld";
 import { X } from "lucide-react";
 import { SITE_URL } from "@/lib/constants";
 import { getFavoriteIds } from "@/app/actions/favorites";
 import { getCategorySlug, getLocalizedCategoryName } from "@/lib/hubs";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchListingCards, getListingCatalog } from "@/lib/listing-catalog";
 import { LISTING_FILTER_KEYS, localizedUrls } from "@/lib/localized-seo";
 
@@ -61,30 +63,159 @@ export default async function ListingsPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{
-    q?: string;
-    category?: string;
-    price_min?: string;
-    price_max?: string;
-    sort?: string;
-    city?: string;
-    delivery?: string;
-    lat?: string;
-    lng?: string;
-    radius?: string;
-    show_found?: string;
-    page?: string;
-  }>;
+  searchParams: Promise<ListingsSearchParams>;
 }) {
   const { locale } = await params;
   const { q, category, price_min, price_max, sort, city, delivery, lat, lng, radius, show_found, page } = await searchParams;
   setRequestLocale(locale);
 
-  const [t, tHub, format, supabase, catalog] = await Promise.all([
+  const [t, tHub, supabase] = await Promise.all([
     getTranslations("Listings"),
     getTranslations("Hub"),
-    getFormatter(),
     createClient(),
+  ]);
+  const { data: categoryRows } = await supabase
+    .from("categories")
+    .select("id, name, name_fr, name_es, name_de");
+  const categories = categoryRows
+    ? [...categoryRows].sort((a, b) => a.name.localeCompare(b.name, "en"))
+    : null;
+
+  const searchQuery = q?.trim() || "";
+  const filters = { q, category, price_min, price_max, sort, city, delivery, lat, lng, radius, show_found, page };
+  const hasFilters = searchQuery.length > 0 || !!category || !!price_min || !!price_max || !!city || delivery === "true" || !!radius || show_found === "true";
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <h1 className="text-2xl font-bold text-text-primary">
+          {searchQuery ? t("searchResults", { query: searchQuery }) : t("title")}
+        </h1>
+        {hasFilters && (
+          <Link prefetch={false}
+            href={`/${locale}/listings`}
+            className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary transition-colors"
+          >
+            <X className="h-3.5 w-3.5" />
+            {t("clearFilters")}
+          </Link>
+        )}
+      </div>
+
+      <div className="space-y-4 mb-6">
+        <Suspense fallback={null}>
+          <SearchBar
+            placeholder={t("title")}
+            action={`/${locale}/listings`}
+          />
+        </Suspense>
+
+        {categories && (
+          <CategoryBar
+            categories={categories}
+            locale={locale}
+            currentCategory={category}
+            currentQuery={searchQuery}
+            allLabel={t("allCategories")}
+            basePath={`/${locale}/listings`}
+          />
+        )}
+
+        <Suspense fallback={null}>
+          <ListingsFilters
+            locale={locale}
+            translations={{
+              priceMin: t("priceMin"),
+              priceMax: t("priceMax"),
+              sortLabel: t("sortLabel"),
+              sortNewest: t("sortNewest"),
+              sortOldest: t("sortOldest"),
+              sortCheapest: t("sortCheapest"),
+              sortExpensive: t("sortExpensive"),
+              cityFilter: t("cityFilter"),
+              deliveryFilter: t("deliveryFilter"),
+              radiusLabel: t("radiusLabel"),
+              showFound: t("showFound"),
+              cityNoResult: t("cityNoResult"),
+            }}
+          />
+        </Suspense>
+      </div>
+
+      <Suspense
+        key={JSON.stringify(filters)}
+        fallback={
+          <>
+            <div aria-hidden="true" className="mb-4 h-5 w-32 rounded bg-border motion-safe:animate-pulse" />
+            <ListingGridSkeleton count={8} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" />
+          </>
+        }
+      >
+        <ListingsResults locale={locale} supabase={supabase} filters={filters} />
+      </Suspense>
+
+      {categories && categories.length > 0 && (
+        <section
+          aria-labelledby="browse-hubs"
+          className="mt-12 border-t border-border pt-8"
+        >
+          <h2
+            id="browse-hubs"
+            className="mb-3 text-sm font-semibold text-text-primary"
+          >
+            {tHub("indexHeading")}
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {categories.map((c) => (
+              <Link prefetch={false}
+                key={c.id}
+                href={`/${locale}/recherche/${getCategorySlug(c, locale)}`}
+                className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-text-secondary transition-colors hover:border-border-hover hover:text-primary-text"
+              >
+                {getLocalizedCategoryName(c, locale)}
+              </Link>
+            ))}
+            <Link prefetch={false}
+              href={`/${locale}/recherche`}
+              className="rounded-full border border-primary bg-primary-light px-3 py-1.5 text-sm font-medium text-primary-text transition-colors hover:opacity-90"
+            >
+              {tHub("breadcrumbSearch")}
+            </Link>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+type ListingsSearchParams = {
+  q?: string;
+  category?: string;
+  price_min?: string;
+  price_max?: string;
+  sort?: string;
+  city?: string;
+  delivery?: string;
+  lat?: string;
+  lng?: string;
+  radius?: string;
+  show_found?: string;
+  page?: string;
+};
+
+async function ListingsResults({
+  locale,
+  supabase,
+  filters,
+}: {
+  locale: string;
+  supabase: SupabaseClient;
+  filters: ListingsSearchParams;
+}) {
+  const { q, category, price_min, price_max, sort, city, delivery, lat, lng, radius, show_found, page } = filters;
+  const [t, format, catalog] = await Promise.all([
+    getTranslations("Listings"),
+    getFormatter(),
     getListingCatalog(),
   ]);
   const userRequest = supabase.auth.getUser();
@@ -174,22 +305,17 @@ export default async function ListingsPage({
   const listingIds = listings?.map((l) => l.id) ?? [];
   const favoritedIds = user ? await getFavoriteIds(listingIds) : [];
 
-  const categories = catalog
-    ? [...catalog.categories].sort((a, b) => a.name.localeCompare(b.name, "en"))
-    : (await supabase.from("categories").select("id, name, name_fr, name_es, name_de").order("name")).data;
-
   const formatPrice = (price: number) =>
     format.number(price / 100, { style: "currency", currency: "EUR" });
 
   const formatDate = (date: Date) =>
     format.dateTime(date, { day: "numeric", month: "short" });
 
-  const hasFilters = searchQuery.length > 0 || !!category || priceMin !== null || priceMax !== null || !!city || delivery === "true" || !!radius || show_found === "true";
   const count = matchingIds.length;
   const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <>
       {listings && listings.length > 0 && (
         <JsonLd
           data={{
@@ -206,134 +332,48 @@ export default async function ListingsPage({
         />
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
-        <h1 className="text-2xl font-bold text-text-primary">
-          {searchQuery ? t("searchResults", { query: searchQuery }) : t("title")}
-        </h1>
-        {hasFilters && (
-          <Link prefetch={false}
-            href={`/${locale}/listings`}
-            className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary transition-colors"
-          >
-            <X className="h-3.5 w-3.5" />
-            {t("clearFilters")}
-          </Link>
-        )}
-      </div>
-
-      <div className="space-y-4 mb-6">
-        <Suspense fallback={null}>
-          <SearchBar
-            placeholder={t("title")}
-            action={`/${locale}/listings`}
-          />
-        </Suspense>
-
-        {categories && (
-          <CategoryBar
-            categories={categories}
-            locale={locale}
-            currentCategory={category}
-            currentQuery={searchQuery}
-            allLabel={t("allCategories")}
-            basePath={`/${locale}/listings`}
-          />
-        )}
-
-        <Suspense fallback={null}>
-          <ListingsFilters
-            locale={locale}
-            translations={{
-              priceMin: t("priceMin"),
-              priceMax: t("priceMax"),
-              sortLabel: t("sortLabel"),
-              sortNewest: t("sortNewest"),
-              sortOldest: t("sortOldest"),
-              sortCheapest: t("sortCheapest"),
-              sortExpensive: t("sortExpensive"),
-              cityFilter: t("cityFilter"),
-              deliveryFilter: t("deliveryFilter"),
-              radiusLabel: t("radiusLabel"),
-              showFound: t("showFound"),
-              cityNoResult: t("cityNoResult"),
-            }}
-          />
-        </Suspense>
-      </div>
-
-      <p className="text-sm text-text-tertiary mb-4">
-        {t("resultsCount", { count })}
-      </p>
-
-      {count === 0 ? (
-        <p className="text-text-secondary text-center py-16">
-          {t("noResults")}
+        <p className="text-sm text-text-tertiary mb-4">
+          {t("resultsCount", { count })}
         </p>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {listings!.map((listing) => (
-              <ListingCard
-                key={listing.id}
-                listing={listing}
+
+        {count === 0 ? (
+          <p className="text-text-secondary text-center py-16">
+            {t("noResults")}
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {listings!.map((listing) => (
+                <ListingCard
+                  key={listing.id}
+                  listing={listing}
+                  locale={locale}
+                  formatPrice={formatPrice}
+                  formatDate={formatDate}
+                  foundLabel={t("found")}
+                  priceTbdLabel={t("priceTbd")}
+                  isFavorited={favoritedIds.includes(listing.id)}
+                  isAuthenticated={!!user}
+                />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <Pagination
                 locale={locale}
-                formatPrice={formatPrice}
-                formatDate={formatDate}
-                foundLabel={t("found")}
-                priceTbdLabel={t("priceTbd")}
-                isFavorited={favoritedIds.includes(listing.id)}
-                isAuthenticated={!!user}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                searchParams={{ q, category, price_min, price_max, sort, city, delivery, lat, lng, radius, show_found }}
+                translations={{
+                  previous: t("previous"),
+                  next: t("next"),
+                  pageInfo: t("pageInfo", { page: currentPage, total: totalPages }),
+                  pageLabel: t("pageLabel"),
+                }}
               />
-            ))}
-          </div>
-
-          {totalPages > 1 && (
-            <Pagination
-              locale={locale}
-              currentPage={currentPage}
-              totalPages={totalPages}
-              searchParams={{ q, category, price_min, price_max, sort, city, delivery, lat, lng, radius, show_found }}
-              translations={{
-                previous: t("previous"),
-                next: t("next"),
-                pageInfo: t("pageInfo", { page: currentPage, total: totalPages }),
-                pageLabel: t("pageLabel"),
-              }}
-            />
-          )}
-        </>
-      )}
-
-      {categories && categories.length > 0 && (
-        <section
-          aria-labelledby="browse-hubs"
-          className="mt-12 border-t border-border pt-8"
-        >
-          <h2
-            id="browse-hubs"
-            className="mb-3 text-sm font-semibold text-text-primary"
-          >
-            {tHub("indexHeading")}
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {categories.map((c) => (
-              <Link prefetch={false}
-                key={c.id}
-                href={`/${locale}/recherche/${getCategorySlug(c, locale)}`}
-                className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-text-secondary transition-colors hover:border-border-hover hover:text-primary-text"
-              >
-                {getLocalizedCategoryName(c, locale)}
-              </Link>
-            ))}
-            <Link prefetch={false}
-              href={`/${locale}/recherche`}
-              className="rounded-full border border-primary bg-primary-light px-3 py-1.5 text-sm font-medium text-primary-text transition-colors hover:opacity-90"
-            >
-              {tHub("breadcrumbSearch")}
-            </Link>
-          </div>
-        </section>
-      )}
-    </div>
+            )}
+          </>
+        )}
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { fetchListingCards, getListingCatalog } from "@/lib/listing-catalog";
@@ -6,6 +7,7 @@ import { getTranslations, getFormatter, setRequestLocale } from "next-intl/serve
 import { HeroSection } from "@/components/hero-section";
 import { BuyerSellerHero, BuyerSellerPaths, HomeBenefitsAndFaq } from "@/components/home/home-conversion";
 import { ListingCard } from "@/components/listing-card";
+import { ListingGridSkeleton } from "@/components/listing-card-skeleton";
 import { JsonLd } from "@/components/json-ld";
 import { ArrowRight, Search, MessageSquare, CheckCircle } from "lucide-react";
 import { SITE_URL, SITE_NAME } from "@/lib/constants";
@@ -43,34 +45,21 @@ export default async function Home({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const t = await getTranslations("HomePage");
-  const tH = await getTranslations("HowItWorks");
-  const tSeo = await getTranslations("SEO");
-  const tListings = await getTranslations("Listings");
-  const format = await getFormatter();
-  const supabase = await createClient();
-
-  const catalog = await getListingCatalog();
-  const listings = await fetchListingCards(supabase,
-    catalog?.publicRows.slice(0, 6).map((row) => row.id) ?? []);
-
+  const [t, tH, tSeo, supabase] = await Promise.all([
+    getTranslations("HomePage"),
+    getTranslations("HowItWorks"),
+    getTranslations("SEO"),
+    createClient(),
+  ]);
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const listingIds = listings?.map((l) => l.id) ?? [];
-  const favoritedIds = user ? await getFavoriteIds(listingIds) : [];
   const isFrenchHome = locale === "fr";
   const publicationHref = `/${locale}/listings/create`;
   const publishHref = user
     ? publicationHref
     : `/${locale}/login?redirectTo=${encodeURIComponent(publicationHref)}`;
-
-  const formatPrice = (price: number) =>
-    format.number(price / 100, { style: "currency", currency: "EUR" });
-
-  const formatDate = (date: Date) =>
-    format.dateTime(date, { day: "numeric", month: "short" });
 
   const steps = [
     { icon: Search, title: tH("step1Title"), description: tH("step1Description") },
@@ -143,30 +132,67 @@ export default async function Home({
             </Link>
           </div>
 
-          {!listings || listings.length === 0 ? (
-            <p className="text-text-secondary text-center py-16">
-              {t("noListings")}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {listings.map((listing) => (
-                <ListingCard
-                  key={listing.id}
-                  listing={listing}
-                  locale={locale}
-                  formatPrice={formatPrice}
-                  formatDate={formatDate}
-                  priceTbdLabel={tListings("priceTbd")}
-                  isFavorited={favoritedIds.includes(listing.id)}
-                  isAuthenticated={!!user}
-                />
-              ))}
-            </div>
-          )}
+          <Suspense
+            fallback={<ListingGridSkeleton count={6} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" />}
+          >
+            <LatestListings locale={locale} isAuthenticated={!!user} noListingsLabel={t("noListings")} />
+          </Suspense>
         </section>
 
         {isFrenchHome && <HomeBenefitsAndFaq locale={locale} publishHref={publishHref} />}
       </div>
     </>
+  );
+}
+
+async function LatestListings({
+  locale,
+  isAuthenticated,
+  noListingsLabel,
+}: {
+  locale: string;
+  isAuthenticated: boolean;
+  noListingsLabel: string;
+}) {
+  const [tListings, format, supabase, catalog] = await Promise.all([
+    getTranslations("Listings"),
+    getFormatter(),
+    createClient(),
+    getListingCatalog(),
+  ]);
+  const listings = await fetchListingCards(supabase,
+    catalog?.publicRows.slice(0, 6).map((row) => row.id) ?? []);
+  const listingIds = listings?.map((l) => l.id) ?? [];
+  const favoritedIds = isAuthenticated ? await getFavoriteIds(listingIds) : [];
+
+  const formatPrice = (price: number) =>
+    format.number(price / 100, { style: "currency", currency: "EUR" });
+
+  const formatDate = (date: Date) =>
+    format.dateTime(date, { day: "numeric", month: "short" });
+
+  if (!listings || listings.length === 0) {
+    return (
+      <p className="text-text-secondary text-center py-16">
+        {noListingsLabel}
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {listings.map((listing) => (
+        <ListingCard
+          key={listing.id}
+          listing={listing}
+          locale={locale}
+          formatPrice={formatPrice}
+          formatDate={formatDate}
+          priceTbdLabel={tListings("priceTbd")}
+          isFavorited={favoritedIds.includes(listing.id)}
+          isAuthenticated={isAuthenticated}
+        />
+      ))}
+    </div>
   );
 }
