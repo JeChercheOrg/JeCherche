@@ -152,10 +152,10 @@ export function ResponseCard({
         </div>
       )}
 
-      {/* Actions for listing owner */}
-      {isListingOwner && (
+      {/* Actions for offer participants */}
+      {(isListingOwner || isOwn) && (
         <div className="flex items-center gap-2 pt-2">
-          {response.status === "pending" && (
+          {isListingOwner && response.status === "pending" && (
             <ResponseActions
               locale={locale}
               listingId={listingId}

@@ -48,7 +48,7 @@ function load(compiled, modules = {}) {
   return exports;
 }
 
-function fixture({ user = { id: "buyer" }, conversation = null, listing = {} } = {}) {
+function fixture({ user = { id: "buyer" }, conversation = null, response = null, listing = {} } = {}) {
   const writes = [];
   const supabase = {
     auth: { getUser: async () => ({ data: { user } }) },
@@ -67,6 +67,7 @@ function fixture({ user = { id: "buyer" }, conversation = null, listing = {} } =
       let mutation;
       const current = {
         conversations: conversation,
+        responses: response,
         listings: {
           user_id: "buyer",
           status: "active",
@@ -115,6 +116,12 @@ function fixture({ user = { id: "buyer" }, conversation = null, listing = {} } =
     "@/lib/email-templates": {},
     "@/lib/favorite-notifications": {},
     "@/lib/constants": {},
+    "@/app/actions/messages": {
+      getOrCreateConversation: async (locale, id) => {
+        writes.push({ kind: "conversation", locale, id });
+        return { conversationId };
+      },
+    },
   };
   return {
     messages: load(compiledMessages, deps),
@@ -145,6 +152,27 @@ test("participants send trimmed messages; malformed content is rejected before i
   assert.equal(result.message.content, "Bonjour");
   assert.equal(writes.length, 1);
   assert.equal(writes[0].payload.sender_id, "buyer");
+});
+
+test("offer participants can create a conversation tied to the offer, but outsiders cannot", async () => {
+  const response = {
+    id: responseId,
+    listing_id: listingId,
+    user_id: "seller",
+    listings: { user_id: "buyer" },
+  };
+  const { messages, writes } = fixture({ user: { id: "seller" }, response });
+  assert.equal((await messages.getOrCreateConversation("fr", responseId)).conversationId, "message");
+  assert.deepEqual({ ...writes.find(({ table }) => table === "conversations").payload }, {
+    listing_id: listingId,
+    response_id: responseId,
+    buyer_id: "buyer",
+    seller_id: "seller",
+  });
+
+  const outsider = fixture({ user: { id: "outsider" }, response });
+  assert.equal((await outsider.messages.getOrCreateConversation("fr", responseId)).error, "errorGeneric");
+  assert.deepEqual(outsider.writes, []);
 });
 
 test("accepting or rejecting an unmatched offer does not close the listing or send notifications", async () => {
@@ -204,6 +232,9 @@ test("offer creation uploads normalized image bytes, content type and path", asy
   assert.equal(normalized.exif, undefined);
   const imageRow = writes.find(({ table }) => table === "response_images");
   assert.equal(imageRow.payload.storage_path, upload.path);
+  assert.deepEqual(writes.find(({ kind }) => kind === "conversation"), {
+    kind: "conversation", locale: "fr", id: "message",
+  });
 });
 
 function offerForm() {
@@ -234,6 +265,9 @@ test("a direct acceptance just before expiry uses the listing's positive budget"
   const { responses, writes } = fixture({ user: { id: "seller" } });
   assert.equal((await responses.acceptListing("fr", listingId)).error, undefined);
   assert.equal(writes.find(({ table }) => table === "responses").payload.price, 2500);
+  assert.deepEqual(writes.find(({ kind }) => kind === "conversation"), {
+    kind: "conversation", locale: "fr", id: "message",
+  });
 });
 
 test("only fixed-budget listings display the direct acceptance button", () => {

@@ -3,8 +3,11 @@
 import { useState, useEffect } from "react";
 import { getUnreadCount } from "@/app/actions/messages";
 
+const POLL_INTERVAL = 30000;
+
 export function UnreadBadge({
   initialCount,
+  currentUserId,
 }: {
   initialCount: number;
   currentUserId: string;
@@ -23,14 +26,16 @@ export function UnreadBadge({
       }
     }
 
+    const interval = setInterval(refresh, POLL_INTERVAL);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("conversation-read", refresh);
     return () => {
       active = false;
+      clearInterval(interval);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("conversation-read", refresh);
     };
-  }, []);
+  }, [currentUserId]);
 
   if (count <= 0) return null;
 

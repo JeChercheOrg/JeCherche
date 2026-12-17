@@ -40,7 +40,7 @@ interface HeaderProps {
 
 async function HeaderUnreadBadge({ userId }: { userId: string }) {
   const count = await getUnreadCount();
-  return <UnreadBadge initialCount={count} currentUserId={userId} />;
+  return <UnreadBadge key={userId} initialCount={count} currentUserId={userId} />;
 }
 
 export async function Header({ user, locale, avatarUrl, displayName, isAdmin, translations }: HeaderProps) {

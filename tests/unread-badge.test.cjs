@@ -23,12 +23,13 @@ function eventTarget() {
   };
 }
 
-test("the unread badge refreshes on visibility and read events without polling", async () => {
+test("the unread badge refreshes periodically while visible and on visibility and read events", async () => {
   const window = eventTarget();
   const document = { ...eventTarget(), visibilityState: "visible" };
   const cleanups = [];
   const counts = [];
-  let timers = 0;
+  let interval;
+  let cleared = false;
   const modules = {
     "react/jsx-runtime": require("react/jsx-runtime"),
     react: {
@@ -41,20 +42,31 @@ test("the unread badge refreshes on visibility and read events without polling",
   const exports = {};
   runInNewContext(compiled, {
     exports, window, document, require: name => modules[name],
-    setInterval: () => { timers++; },
+    setInterval: (callback, delay) => {
+      assert.equal(delay, 30000);
+      interval = callback;
+      return 1;
+    },
+    clearInterval: id => {
+      assert.equal(id, 1);
+      cleared = true;
+    },
   });
-  exports.UnreadBadge({ initialCount: 0 });
-  assert.equal(timers, 0);
+  exports.UnreadBadge({ initialCount: 0, currentUserId: "buyer" });
+  assert.equal(typeof interval, "function");
   assert.deepEqual(counts, []);
 
   document.visibilityState = "hidden";
+  await interval();
   await document.emit("visibilitychange");
   assert.deepEqual(counts, []);
   document.visibilityState = "visible";
+  await interval();
   await document.emit("visibilitychange");
   await window.emit("conversation-read");
-  assert.deepEqual(counts, [3, 3]);
+  assert.deepEqual(counts, [3, 3, 3]);
 
   for (const cleanup of cleanups) cleanup();
   assert.equal(document.listeners.size + window.listeners.size, 0);
+  assert.equal(cleared, true);
 });

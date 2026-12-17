@@ -9,6 +9,7 @@ import { routing } from "@/i18n/routing";
 import { isUuid, parseOfferPrice } from "@/lib/action-validation";
 import { processUploadedImage } from "@/lib/image-processing.server";
 import { isWithinListingValidity } from "@/lib/listing-policy";
+import { getOrCreateConversation } from "@/app/actions/messages";
 import {
   newOfferEmail,
   listingAcceptedEmail,
@@ -228,6 +229,13 @@ export async function createResponse(
         await supabase.storage.from("response-images").remove([storagePath]);
       }
     }
+  }
+
+  const conversation = await getOrCreateConversation(locale, response.id);
+  if (!conversation.conversationId) {
+    console.error("Could not create conversation for new offer");
+    revalidatePath(`/${locale}/listings/${listingId}`);
+    return { error: "errorGeneric" };
   }
 
   await notifyOwnerOfNewOffer(
@@ -565,19 +573,28 @@ export async function acceptListing(
     return { error: "errorNoFixedBudget" };
   }
 
-  const { error: insertError } = await supabase
+  const { data: response, error: insertError } = await supabase
     .from("responses")
     .insert({
       listing_id: listingId,
       user_id: user.id,
       price: listing.price,
       message: ACCEPT_MESSAGES[locale] || ACCEPT_MESSAGES.en,
-    });
+    })
+    .select("id")
+    .single();
 
-  if (insertError) {
-    if (insertError.code === "23505") {
+  if (insertError || !response) {
+    if (insertError?.code === "23505") {
       return { error: "errorAlreadyResponded" };
     }
+    return { error: "errorGeneric" };
+  }
+
+  const conversation = await getOrCreateConversation(locale, response.id);
+  if (!conversation.conversationId) {
+    console.error("Could not create conversation for accepted listing");
+    revalidatePath(`/${locale}/listings/${listingId}`);
     return { error: "errorGeneric" };
   }
 
